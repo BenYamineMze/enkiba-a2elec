@@ -730,6 +730,7 @@ public class SynchronizationManager {
             if (res.isSuccessful() && res.body() != null && !res.body().isEmpty()) {
                 ShopStore.save(context, res.body().get(0));
                 sessionManager.setShopUnavailable(false);
+                refreshRole();
             } else if (res.isSuccessful()) {
                 // Réponse vide : la boutique n'est plus visible pour ce membre (suspendue ou supprimée)
                 Log.w(TAG, "Boutique suspendue ou supprimée");
@@ -739,6 +740,29 @@ public class SynchronizationManager {
             }
         } catch (Exception e) {
             Log.w(TAG, "Pull de la boutique impossible", e);
+        }
+    }
+
+    /**
+     * Rôle dans la boutique : un admin peut nommer un autre admin ou le repasser vendeur.
+     * La session suit sans reconnexion (les prix d'achat sont retirés au pull suivant si besoin).
+     */
+    private void refreshRole() {
+        try {
+            String shop = sessionManager.getShopId();
+            Response<List<com.enkiba.app.models.Membership>> res = supabaseService
+                    .getMemberships("eq." + sessionManager.getUserId(), "shop_id,role").execute();
+            if (!res.isSuccessful() || res.body() == null) return;
+            for (com.enkiba.app.models.Membership m : res.body()) {
+                if (shop == null || !shop.equals(m.getShopId())) continue;
+                boolean admin = "admin".equals(m.getRole());
+                if (admin != sessionManager.isAdmin()) {
+                    Log.i(TAG, "Rôle changé sur le serveur : " + m.getRole());
+                    sessionManager.switchShop(shop, admin ? "admin" : "user");
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Rôle non vérifié", e);
         }
     }
 

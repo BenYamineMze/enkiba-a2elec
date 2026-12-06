@@ -1,5 +1,6 @@
 package com.enkiba.app.ui.platform
 
+import com.enkiba.app.models.ShopMemberOverview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,8 +57,23 @@ fun ShopAdminScreen(
     onConfirmSuspend: () -> Unit,
     onCancelSuspend: () -> Unit,
     onMessageShown: () -> Unit,
+    onRole: (ShopMemberOverview) -> Unit = {},
+    onConfirmRole: () -> Unit = {},
+    onCancelRole: () -> Unit = {},
 ) {
     val colors = EnkibaTheme.colors
+    state.confirmRole?.let { m ->
+        val toAdmin = m.role != "admin"
+        val name = "${m.username.orEmpty()} ${m.lastname.orEmpty()}".trim().ifEmpty { m.email.orEmpty() }
+        AlertDialog(
+            onDismissRequest = onCancelRole,
+            title = { Text(if (toAdmin) "Nommer $name admin ?" else "Repasser $name vendeur ?") },
+            text = { Text(if (toAdmin) "Cette personne pourra gérer l'équipe, le stock, les prix d'achat et les statistiques de la boutique."
+                else "La boutique doit garder au moins un admin actif.") },
+            confirmButton = { TextButton(onClick = onConfirmRole) { Text(if (toAdmin) "Nommer admin" else "Repasser vendeur") } },
+            dismissButton = { TextButton(onClick = onCancelRole) { Text("Annuler") } },
+        )
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); onMessageShown() } }
     val shop = state.shop
@@ -118,6 +134,9 @@ fun ShopAdminScreen(
                             }
                             StatusChip(if (m.role == "admin") "Admin" else "Vendeur", if (m.role == "admin") colors.mint else colors.sky)
                             if (!m.isActive) StatusChip("Désactivé", colors.neutral)
+                            TextButton(onClick = { onRole(m) }, enabled = !state.saving) {
+                                Text(if (m.role == "admin") "Vendeur" else "Admin", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
 

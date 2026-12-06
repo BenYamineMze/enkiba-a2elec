@@ -12,6 +12,8 @@ data class UserForm(
     val password: String = "",
     /** Création (e-mail et mot de passe obligatoires) ou modification (mot de passe facultatif). */
     val isNew: Boolean = true,
+    /** Création seulement : le nouveau membre est admin (sinon vendeur). */
+    val admin: Boolean = false,
 ) {
     /** Premier problème rencontré, ou null si le formulaire peut être envoyé. */
     fun validate(): String? = when {
@@ -34,7 +36,12 @@ fun serverErrorMessage(code: Int, body: String?): String {
     val json = runCatching { JsonParser.parseString(body.orEmpty()).asJsonObject }.getOrNull()
     val error = json?.get("error")?.takeIf { it.isJsonPrimitive }?.asString
     val detail = json?.get("detail")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().lowercase()
+    // Fonctions SQL (RPC) : l'erreur est dans « message »
+    val message = json?.get("message")?.takeIf { it.isJsonPrimitive }?.asString
     return when {
+        message == "last_admin" -> "La boutique doit garder au moins un admin actif"
+        message == "not_a_member" -> "Ce membre ne fait plus partie de la boutique"
+        message == "shop_suspended" -> "Cette boutique est suspendue"
         error == "create_failed" && ("already" in detail || "registered" in detail || "exists" in detail) ->
             "Cette adresse e-mail est déjà utilisée"
         error == "shop_suspended" -> "Cette boutique est suspendue"
