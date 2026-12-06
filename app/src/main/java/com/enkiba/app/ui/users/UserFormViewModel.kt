@@ -59,7 +59,7 @@ class UserFormViewModel(application: Application) : AndroidViewModel(application
             val r = if (id == null) repository.create(s.form) else repository.update(id, s.form)
             _state.update {
                 when (r) {
-                    is TeamResult.Ok -> it.copy(saving = false, savedMessage = if (id == null) "Vendeur créé" else "Modifications enregistrées")
+                    is TeamResult.Ok -> it.copy(saving = false, savedMessage = if (id == null) (if (s.form.admin) "Admin créé" else "Vendeur créé") else "Modifications enregistrées")
                     is TeamResult.Failure -> it.copy(saving = false, error = r.message)
                 }
             }

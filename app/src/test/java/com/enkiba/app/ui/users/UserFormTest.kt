@@ -39,4 +39,13 @@ class UserFormTest {
         assertEquals("Cette boutique est suspendue", serverErrorMessage(403, """{"error":"shop_suspended"}"""))
         assertEquals("La boutique n'a pas pu être créée", serverErrorMessage(500, """{"error":"shop_failed","detail":"x"}"""))
     }
+
+    @Test
+    fun erreursDesRoles() {
+        assertEquals("La boutique doit garder au moins un admin actif",
+            serverErrorMessage(400, """{"code":"P0001","message":"last_admin","details":null}"""))
+        assertEquals("Action réservée à l'administrateur de la boutique",
+            serverErrorMessage(403, """{"code":"42501","message":"forbidden"}"""))
+    }
 }
+

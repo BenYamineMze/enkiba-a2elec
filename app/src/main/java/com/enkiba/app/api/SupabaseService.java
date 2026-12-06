@@ -95,6 +95,10 @@ public interface SupabaseService {
     @GET("rest/v1/shop_members")
     Call<List<JsonObject>> getMembershipsDetailed(@Query("user_id") String userIdFilter, @Query("select") String select);
 
+    /** Admin de la boutique ou super-admin : rôle d'un membre ({"p_shop", "p_user", "p_role": "admin"|"seller"}). */
+    @POST("rest/v1/rpc/set_member_role")
+    Call<Void> setMemberRole(@Body JsonObject body);
+
     // Clôtures de période (admins) : liste, clôture, réouverture, fichiers dans le stockage « closings »
     @GET("rest/v1/period_closings")
     Call<List<ClosingRow>> getClosings(@Query("shop_id") String shopFilter, @Query("select") String select,

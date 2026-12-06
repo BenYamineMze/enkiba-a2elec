@@ -255,6 +255,55 @@ begin
   if v_n = 1 then ok := ok + 1; else failures := failures || 'admin retire un message'; end if;
   execute 'reset role';
 
+  -- ---------------------------------------------------------------- rôles des membres
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+    failures := failures || 'vendeur se nomme admin';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  begin
+    update public.shop_members set role = 'admin' where user_id = v_seller_a;
+    get diagnostics v_n = row_count;
+    if v_n = 0 then ok := ok + 1; else failures := failures || 'rôle modifiable directement'; end if;
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+    failures := failures || 'admin B change un rôle dans A';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.set_member_role(v_shop_a, v_admin_a, 'seller');
+    failures := failures || 'dernier admin repassé vendeur';
+  exception when raise_exception then
+    if sqlerrm = 'last_admin' then ok := ok + 1; else failures := failures || ('dernier admin : ' || sqlerrm); end if;
+  end;
+  perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+  select count(*) into v_n from public.shop_members where shop_id = v_shop_a and role = 'admin';
+  if v_n = 2 then ok := ok + 1; else failures := failures || 'admin nomme un deuxième admin'; end if;
+  -- Avec deux admins, l'un peut repasser l'autre vendeur
+  perform public.set_member_role(v_shop_a, v_seller_a, 'seller');
+  select count(*) into v_n from public.shop_members where user_id = v_seller_a and role = 'seller';
+  if v_n = 1 then ok := ok + 1; else failures := failures || 'admin repassé vendeur'; end if;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_super, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+  perform public.set_member_role(v_shop_a, v_seller_a, 'seller');
+  ok := ok + 1;
+  execute 'reset role';
+
   -- ---------------------------------------------------------------- clôture de période
   -- Une vente d'hier (vendeur A), qui sera archivée
   perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);

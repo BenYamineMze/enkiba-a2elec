@@ -81,6 +81,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         data = data, email = email, online = NetworkUtils.isOnline(getApplication()),
                         firstName = session.firstName, lastName = session.lastName,
+                        // Le rôle peut changer à la synchro (nommé admin ou repassé vendeur)
+                        isAdmin = session.isAdmin,
                         pinEnabled = session.pinHash != null,
                         unreadChat = unread,
                     )

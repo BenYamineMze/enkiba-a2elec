@@ -24,7 +24,10 @@ Deno.serve(async (req) => {
   let body: Record<string, string>;
   try { body = await req.json(); } catch { return json({ error: "invalid_json" }, 400); }
   const { shop_id, email, password, username, lastname, telephone } = body;
+  // Rôle facultatif : vendeur par défaut, admin si l'admin de la boutique le choisit
+  const role = body.role ?? "seller";
   if (!shop_id || !email || !password || password.length < 8) return json({ error: "invalid_input" }, 400);
+  if (role !== "seller" && role !== "admin") return json({ error: "invalid_input" }, 400);
 
   const admin = createClient(url, service);
 
@@ -45,9 +48,9 @@ Deno.serve(async (req) => {
   });
   if (cErr || !created.user) return json({ error: "create_failed", detail: cErr?.message }, 400);
 
-  // 4. Rattacher à la boutique comme vendeur
+  // 4. Rattacher à la boutique avec le rôle choisi
   const { error: mErr } = await admin.from("shop_members")
-    .insert({ shop_id, user_id: created.user.id, role: "seller" });
+    .insert({ shop_id, user_id: created.user.id, role });
   if (mErr) {
     await admin.auth.admin.deleteUser(created.user.id);
     return json({ error: "membership_failed" }, 500);

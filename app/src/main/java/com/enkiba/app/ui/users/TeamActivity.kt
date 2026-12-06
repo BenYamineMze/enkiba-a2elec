@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.enkiba.app.ui.theme.EnkibaTheme
@@ -36,6 +37,8 @@ class TeamActivity : ComponentActivity() {
         setContent {
             EnkibaTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                // Plus admin : l'écran Équipe n'est plus accessible
+                LaunchedEffect(state.leave) { if (state.leave) finish() }
                 TeamScreen(
                     state = state,
                     myUserId = session.userId,
@@ -46,6 +49,9 @@ class TeamActivity : ComponentActivity() {
                         onToggle = viewModel::onToggle,
                         onConfirmDeactivate = viewModel::confirmDeactivate,
                         onCancelDeactivate = viewModel::cancelDeactivate,
+                        onRole = viewModel::askRole,
+                        onConfirmRole = viewModel::confirmRole,
+                        onCancelRole = viewModel::cancelRole,
                         onRefresh = { viewModel.load(refresh = true) },
                         onRetry = { viewModel.load() },
                         onMessageShown = viewModel::consumeMessage,
