@@ -3,6 +3,7 @@ package com.enkiba.app.api;
 import com.enkiba.app.models.AuditLogEntry;
 import com.enkiba.app.models.AuthResponse;
 import com.enkiba.app.models.ChatMessageRow;
+import com.enkiba.app.models.ClosingRow;
 import com.enkiba.app.models.Client;
 import com.enkiba.app.models.InventoryCountRow;
 import com.enkiba.app.models.InventorySessionRow;
@@ -32,6 +33,8 @@ import retrofit2.http.Header;
 import retrofit2.http.Headers;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
+import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface SupabaseService {
@@ -42,6 +45,21 @@ public interface SupabaseService {
 
     @POST("auth/v1/token?grant_type=password")
     Call<AuthResponse> login(@Body Map<String, String> credentials);
+
+    /** « Mot de passe oublié » : Supabase envoie un code par e-mail (réponse identique si l'adresse est inconnue). */
+    @Headers("Content-Type: application/json")
+    @POST("auth/v1/recover")
+    Call<Void> recoverPassword(@Body JsonObject body);
+
+    /** Vérifie le code reçu ({"type": "recovery", "email", "token"}) : renvoie une session temporaire. */
+    @Headers("Content-Type: application/json")
+    @POST("auth/v1/verify")
+    Call<AuthResponse> verifyRecovery(@Body JsonObject body);
+
+    /** Nouveau mot de passe de l'utilisateur du jeton ({"password"}). */
+    @Headers("Content-Type: application/json")
+    @PUT("auth/v1/user")
+    Call<JsonObject> updatePassword(@Header("Authorization") String bearer, @Body JsonObject body);
 
     @GET("rest/v1/profiles")
     Call<List<Profile>> getProfile(@Query("id") String idFilter, @Query("select") String select);
@@ -92,6 +110,29 @@ public interface SupabaseService {
     /** Appartenances avec le nom de la boutique (vide si la boutique est suspendue). */
     @GET("rest/v1/shop_members")
     Call<List<JsonObject>> getMembershipsDetailed(@Query("user_id") String userIdFilter, @Query("select") String select);
+
+    /** Admin de la boutique ou super-admin : rôle d'un membre ({"p_shop", "p_user", "p_role": "admin"|"seller"}). */
+    @POST("rest/v1/rpc/set_member_role")
+    Call<Void> setMemberRole(@Body JsonObject body);
+
+    // Clôtures de période (admins) : liste, clôture, réouverture, fichiers dans le stockage « closings »
+    @GET("rest/v1/period_closings")
+    Call<List<ClosingRow>> getClosings(@Query("shop_id") String shopFilter, @Query("select") String select,
+                                       @Query("order") String order);
+
+    /** {"p_id", "p_shop", "p_until"} ; renvoie le nombre de ventes archivées. */
+    @POST("rest/v1/rpc/close_period")
+    Call<Integer> closePeriod(@Body JsonObject body);
+
+    @POST("rest/v1/rpc/reopen_period")
+    Call<Void> reopenPeriod(@Body JsonObject body);
+
+    @POST("storage/v1/object/closings/{path}")
+    Call<Void> uploadClosingFile(@Path(value = "path", encoded = true) String path, @Header("x-upsert") String upsert,
+                                 @Body okhttp3.RequestBody file);
+
+    @GET("storage/v1/object/closings/{path}")
+    Call<okhttp3.ResponseBody> downloadClosingFile(@Path(value = "path", encoded = true) String path);
 
     /** Super-admin : se rattacher à une boutique comme admin ({"p_shop": "<uuid>"}). */
     @POST("rest/v1/rpc/join_shop_as_admin")

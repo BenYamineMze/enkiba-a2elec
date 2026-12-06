@@ -20,8 +20,12 @@ data class TeamUiState(
     val error: String? = null,
     /** Vendeur à désactiver, en attente de confirmation. */
     val confirmDeactivate: TeamMember? = null,
+    /** Membre dont le rôle va changer, en attente de confirmation. */
+    val confirmRole: TeamMember? = null,
     /** Vendeur dont le statut est en cours de modification. */
     val busyUserId: String? = null,
+    /** On vient de se retirer le rôle d'admin : l'écran Équipe se ferme. */
+    val leave: Boolean = false,
     val message: String? = null,
 ) {
     val activeSellers: Int get() = members.count { !it.isAdmin && it.active }
@@ -82,4 +86,33 @@ class TeamViewModel(application: Application) : AndroidViewModel(application) {
     fun showMessage(message: String) = _state.update { it.copy(message = message) }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    /** Nommer admin ou repasser vendeur (après confirmation). */
+    fun askRole(member: TeamMember) {
+        if (_state.value.busyUserId == null) _state.update { it.copy(confirmRole = member) }
+    }
+
+    fun cancelRole() = _state.update { it.copy(confirmRole = null) }
+
+    fun confirmRole() {
+        val m = _state.value.confirmRole ?: return
+        val toAdmin = !m.isAdmin
+        _state.update { it.copy(confirmRole = null, busyUserId = m.userId) }
+        viewModelScope.launch {
+            val r = repository.setRole(m.userId, toAdmin)
+            val isMe = m.userId == repository.myUserId
+            _state.update {
+                it.copy(
+                    busyUserId = null,
+                    leave = r is TeamResult.Ok && isMe && !toAdmin,
+                    message = when (r) {
+                        is TeamResult.Ok -> if (toAdmin) "${m.fullName} est maintenant admin" else "${m.fullName} est maintenant vendeur"
+                        is TeamResult.Failure -> r.message
+                    },
+                )
+            }
+            load()
+        }
+    }
 }
+

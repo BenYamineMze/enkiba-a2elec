@@ -1,5 +1,6 @@
 package com.enkiba.app.ui.stats
 
+import androidx.compose.material.icons.rounded.Archive
 import com.enkiba.app.ui.components.SquareIconButton
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.runtime.setValue
@@ -73,6 +74,8 @@ data class StatsActions(
     val onNewSale: () -> Unit = {},
     /** Liste des produits sans prix d'achat. */
     val onMissingCost: () -> Unit = {},
+    /** Clôture de période (archivage). */
+    val onClosing: () -> Unit = {},
     /** Export comptable (Excel) du mois choisi. */
     val onExport: (MonthKey) -> Unit = {},
 )
@@ -95,7 +98,10 @@ fun StatsScreen(state: StatsUiState, actions: StatsActions) {
                   if (state.exporting) {
                       CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp)
                   } else {
-                      SquareIconButton(Icons.Rounded.FileDownload, "Export comptable (Excel)", onClick = { exportDialog = true })
+                      Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                          SquareIconButton(Icons.Rounded.Archive, "Clôture de période", onClick = actions.onClosing)
+                          SquareIconButton(Icons.Rounded.FileDownload, "Export comptable (Excel)", onClick = { exportDialog = true })
+                      }
                   }
               },
           )

@@ -79,9 +79,26 @@ class TeamRepository(context: Context) {
             addProperty("username", form.firstName.trim())
             addProperty("lastname", form.lastName.trim())
             addProperty("telephone", form.phone.trim())
+            addProperty("role", if (form.admin) "admin" else "seller")
         }
         val res = api.createSeller(body).awaitResponse()
         if (res.isSuccessful) TeamResult.Ok(Unit) else failure(res)
+    }
+
+    /**
+     * Nomme un membre admin ou le repasse vendeur. Si c'est soi-même, la session suit tout de
+     * suite (prix d'achat et écrans d'admin retirés au retour à l'accueil).
+     */
+    suspend fun setRole(userId: String, admin: Boolean, shopId: String? = session.shopId): TeamResult<Unit> = call {
+        val body = JsonObject().apply {
+            addProperty("p_shop", shopId)
+            addProperty("p_user", userId)
+            addProperty("p_role", if (admin) "admin" else "seller")
+        }
+        val res = api.setMemberRole(body).awaitResponse()
+        if (!res.isSuccessful) return@call failure(res)
+        if (userId == session.userId && shopId == session.shopId) session.switchShop(shopId, if (admin) "admin" else "user")
+        TeamResult.Ok(Unit)
     }
 
     suspend fun update(userId: String, form: UserForm): TeamResult<Unit> = call {

@@ -42,8 +42,8 @@ android {
         targetSdk = 36
         // versionCode : toujours supérieur à la version publiée (v1 = 10).
         // versionName : doit correspondre au tag de release (vX.Y.Z), vérifié par la CI.
-        versionCode = 14
-        versionName = "2.3.0"
+        versionCode = 15
+        versionName = "2.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -116,13 +116,13 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
 
     implementation ("com.journeyapps:zxing-android-embedded:4.3.0")
-    implementation ("com.google.zxing:core:3.5.1")
+    implementation ("com.google.zxing:core:3.5.4")
 
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.1")
 
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.1")
 
     implementation("androidx.security:security-crypto:1.1.0")
     // Déverrouillage par empreinte ou visage (écran de code PIN)

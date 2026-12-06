@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.enkiba.app.ui.home.HomeActivity
+import com.enkiba.app.ui.password.ForgotPasswordActivity
 import com.enkiba.app.ui.theme.EnkibaTheme
 
 /**
@@ -36,6 +37,11 @@ class LoginActivity : ComponentActivity() {
                     onEmailChange = viewModel::onEmailChange,
                     onPasswordChange = viewModel::onPasswordChange,
                     onLogin = viewModel::login,
+                    onForgot = {
+                        startActivity(
+                            Intent(this, ForgotPasswordActivity::class.java).putExtra(ForgotPasswordActivity.EXTRA_EMAIL, state.email),
+                        )
+                    },
                 )
             }
         }

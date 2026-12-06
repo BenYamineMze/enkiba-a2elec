@@ -70,9 +70,29 @@ jobs:
         if: steps.detect.outputs.found == 'true'
         run: ./gradlew lintDebug --stacktrace
 
+      # Robolectric télécharge une image Android (~100 Mo) depuis Maven au premier test :
+      # gardée en cache pour ne plus échouer quand Maven Central répond mal
+      - name: Cache Robolectric
+        if: steps.detect.outputs.found == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Tests unitaires
         if: steps.detect.outputs.found == 'true'
-        run: ./gradlew testDebugUnitTest --stacktrace
+        # Un échec de téléchargement de Robolectric (MavenArtifactFetcher) est rejoué une fois ;
+        # tout autre échec de test arrête la CI
+        run: |
+          ./gradlew testDebugUnitTest --stacktrace && exit 0
+          if grep -rqs "MavenArtifactFetcher" app/build/test-results/testDebugUnitTest/; then
+            echo "::warning::Téléchargement de Robolectric échoué : nouvel essai"
+            sleep 30
+            ./gradlew testDebugUnitTest --stacktrace
+          else
+            exit 1
+          fi
 
       - name: Publier les rapports
         if: always() && steps.detect.outputs.found == 'true'

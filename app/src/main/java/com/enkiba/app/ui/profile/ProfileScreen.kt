@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.PrimaryButton
+import com.enkiba.app.ui.components.SecondaryButton
 import com.enkiba.app.ui.components.ScreenHeader
 import com.enkiba.app.ui.components.StatusChip
 import com.enkiba.app.ui.components.displayFirstName
@@ -48,6 +49,7 @@ fun ProfileScreen(
     onLastNameChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
     onSave: () -> Unit,
+    onChangePassword: () -> Unit = {},
 ) {
     val colors = EnkibaTheme.colors
     Box(
@@ -123,6 +125,7 @@ fun ProfileScreen(
                 } else {
                     PrimaryButton("Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
                 }
+                SecondaryButton("Changer mon mot de passe", onClick = onChangePassword, modifier = Modifier.fillMaxWidth())
                 Text(
                     "Une connexion internet est nécessaire pour enregistrer.",
                     style = MaterialTheme.typography.bodySmall,

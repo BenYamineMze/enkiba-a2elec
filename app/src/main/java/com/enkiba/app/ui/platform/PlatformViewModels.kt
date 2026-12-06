@@ -66,11 +66,14 @@ data class ShopAdminUiState(
     val notFound: Boolean = false,
     /** L'utilisateur connecté est déjà membre de cette boutique. */
     val isMember: Boolean = true,
+    /** Membre dont le rôle va changer, en attente de confirmation. */
+    val confirmRole: ShopMemberOverview? = null,
 )
 
 class ShopAdminViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = PlatformRepository(application)
     private val switchRepository = ShopSwitchRepository(application)
+    private val teamRepository = com.enkiba.app.data.repository.TeamRepository(application)
     private val myUserId = SessionManager(application).userId
     private val _state = MutableStateFlow(ShopAdminUiState())
     val state: StateFlow<ShopAdminUiState> = _state.asStateFlow()
@@ -98,6 +101,27 @@ class ShopAdminViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun update(transform: (ShopForm) -> ShopForm) = _state.update { it.copy(form = transform(it.form), edited = true, error = null) }
+
+    fun askRole(m: ShopMemberOverview) = _state.update { it.copy(confirmRole = m) }
+    fun cancelRole() = _state.update { it.copy(confirmRole = null) }
+
+    /** Super-admin : nommer admin ou repasser vendeur un membre de n'importe quelle boutique. */
+    fun confirmRole() {
+        val m = _state.value.confirmRole ?: return
+        val id = shopId ?: return
+        val toAdmin = m.role != "admin"
+        _state.update { it.copy(confirmRole = null, saving = true) }
+        viewModelScope.launch {
+            val r = teamRepository.setRole(m.userId, toAdmin, id)
+            _state.update {
+                it.copy(
+                    saving = false,
+                    message = if (r is TeamResult.Failure) r.message else if (toAdmin) "Nommé admin" else "Repassé vendeur",
+                )
+            }
+            load(id)
+        }
+    }
 
     fun save() {
         val id = shopId ?: return

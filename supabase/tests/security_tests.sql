@@ -23,6 +23,8 @@ declare
   v_inv uuid := gen_random_uuid();
   v_inv2 uuid := gen_random_uuid();
   v_msg uuid := gen_random_uuid();
+  v_close uuid := gen_random_uuid();
+  v_old_sale uuid := gen_random_uuid();
   v_qty int;
   v_n int;
 
@@ -251,6 +253,101 @@ begin
   update public.chat_messages set deleted_at = now() where id = v_msg;
   get diagnostics v_n = row_count;
   if v_n = 1 then ok := ok + 1; else failures := failures || 'admin retire un message'; end if;
+  execute 'reset role';
+
+  -- ---------------------------------------------------------------- rôles des membres
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+    failures := failures || 'vendeur se nomme admin';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  begin
+    update public.shop_members set role = 'admin' where user_id = v_seller_a;
+    get diagnostics v_n = row_count;
+    if v_n = 0 then ok := ok + 1; else failures := failures || 'rôle modifiable directement'; end if;
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+    failures := failures || 'admin B change un rôle dans A';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.set_member_role(v_shop_a, v_admin_a, 'seller');
+    failures := failures || 'dernier admin repassé vendeur';
+  exception when raise_exception then
+    if sqlerrm = 'last_admin' then ok := ok + 1; else failures := failures || ('dernier admin : ' || sqlerrm); end if;
+  end;
+  perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+  select count(*) into v_n from public.shop_members where shop_id = v_shop_a and role = 'admin';
+  if v_n = 2 then ok := ok + 1; else failures := failures || 'admin nomme un deuxième admin'; end if;
+  -- Avec deux admins, l'un peut repasser l'autre vendeur
+  perform public.set_member_role(v_shop_a, v_seller_a, 'seller');
+  select count(*) into v_n from public.shop_members where user_id = v_seller_a and role = 'seller';
+  if v_n = 1 then ok := ok + 1; else failures := failures || 'admin repassé vendeur'; end if;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_super, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.set_member_role(v_shop_a, v_seller_a, 'admin');
+  perform public.set_member_role(v_shop_a, v_seller_a, 'seller');
+  ok := ok + 1;
+  execute 'reset role';
+
+  -- ---------------------------------------------------------------- clôture de période
+  -- Une vente d'hier (vendeur A), qui sera archivée
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  insert into public.sales (id, shop_id, seller_id, total_price, payment_method, sale_date)
+    values (v_old_sale, v_shop_a, v_seller_a, 1500, 'espece', now() - interval '1 day');
+  begin
+    perform public.close_period(v_close, v_shop_a, now() - interval '1 hour');
+    failures := failures || 'vendeur clôture une période';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  select count(*) into v_n from public.period_closings;
+  if v_n = 0 then ok := ok + 1; else failures := failures || 'vendeur voit les clôtures'; end if;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.close_period(v_close, v_shop_a, now() - interval '1 hour');
+    failures := failures || 'admin B clôture la boutique A';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.close_period(gen_random_uuid(), v_shop_a, now() + interval '1 day');
+    failures := failures || 'clôture dans le futur';
+  exception when invalid_parameter_value then ok := ok + 1;
+  end;
+  v_n := public.close_period(v_close, v_shop_a, now() - interval '1 hour');
+  select count(*) into v_qty from public.sales where id = v_old_sale and archived_by = v_close;
+  if v_n >= 1 and v_qty = 1 then ok := ok + 1; else failures := failures || 'vente d''hier archivée'; end if;
+  select count(*) into v_qty from public.sales where id = v_sale and archived_at is null;
+  if v_qty = 1 then ok := ok + 1; else failures := failures || 'vente du jour non archivée'; end if;
+  begin
+    perform public.close_period(gen_random_uuid(), v_shop_a, now() - interval '2 hours');
+    failures := failures || 'clôture avant la précédente';
+  exception when invalid_parameter_value then ok := ok + 1;
+  end;
+  perform public.reopen_period(v_close);
+  select count(*) into v_qty from public.sales where id = v_old_sale and archived_at is null;
+  if v_qty = 1 then ok := ok + 1; else failures := failures || 'réouverture rend la vente'; end if;
   execute 'reset role';
 
   -- La suite des tests reprend avec le vendeur A

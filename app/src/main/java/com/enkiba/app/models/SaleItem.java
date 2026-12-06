@@ -41,6 +41,13 @@ public class SaleItem implements Serializable {
     @Expose @SerializedName("total_price")
     private double totalPrice;
 
+    /** Archivé par une clôture de période : la ligne est retirée du téléphone. */
+
+    @Expose @SerializedName("archived_at")
+
+    private String archivedAt;
+
+
     @Expose @SerializedName("updated_at")
     private String updatedAt;
 
@@ -101,4 +108,6 @@ public class SaleItem implements Serializable {
 
     public String getSyncStatus() { return syncStatus; }
     public void setSyncStatus(String syncStatus) { this.syncStatus = syncStatus; }
+
+    public String getArchivedAt() { return archivedAt; }
 }

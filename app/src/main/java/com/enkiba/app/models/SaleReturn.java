@@ -30,6 +30,10 @@ public class SaleReturn implements Serializable {
     private String createdBy;
     @SerializedName("created_at")
     private String createdAt;
+    /** Archivé par une clôture de période : la ligne est retirée du téléphone. */
+    @SerializedName("archived_at")
+    private String archivedAt;
+
     @SerializedName("updated_at")
     private String updatedAt;
 
@@ -71,4 +75,6 @@ public class SaleReturn implements Serializable {
 
     public String getSyncStatus() { return syncStatus; }
     public void setSyncStatus(String syncStatus) { this.syncStatus = syncStatus; }
+
+    public String getArchivedAt() { return archivedAt; }
 }

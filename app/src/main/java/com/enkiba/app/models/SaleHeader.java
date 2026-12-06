@@ -43,6 +43,10 @@ public class SaleHeader implements Serializable {
     private String sourceQuoteId;
 
     // --- Champs de synchronisation ---
+    /** Archivé par une clôture de période : la ligne est retirée du téléphone. */
+    @Expose @SerializedName("archived_at")
+    private String archivedAt;
+
     @Expose @SerializedName("updated_at")
     private String updatedAt;
     @Expose @SerializedName("deleted_at")
@@ -119,4 +123,6 @@ public class SaleHeader implements Serializable {
 
     public String getSyncStatus() { return syncStatus; }
     public void setSyncStatus(String syncStatus) { this.syncStatus = syncStatus; }
+
+    public String getArchivedAt() { return archivedAt; }
 }
