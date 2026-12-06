@@ -93,4 +93,22 @@ class SaleUiStateTest {
         assertEquals(null, e.copy(quantityText = "abc").quantity)
         assertEquals(85.5, e.copy(negotiated = true, priceText = "85,5").unitPrice!!, 0.001)
     }
+
+    @Test
+    fun negocierUneLigneDuPanier() {
+        val line = CartLine("p1", "Câble", listPrice = 1500.0, unitPrice = 1500.0, quantity = 2)
+        val other = CartLine("p2", "Prise", 2500.0, 2500.0, 1)
+        val negotiated = Cart.setPrice(listOf(line, other), line, 1200.0)
+        assertEquals(1200.0, negotiated[0].unitPrice, 0.001)
+        assertTrue(negotiated[0].negotiated)
+        assertEquals(2, negotiated[0].quantity)
+        assertEquals(1200.0 * 2 + 2500.0, Cart.total(negotiated), 0.001)
+        // Retour au prix catalogue alors qu'une ligne existe déjà à ce prix : fusion
+        val withCatalogue = negotiated + CartLine("p1", "Câble", 1500.0, 1500.0, 1)
+        val merged = Cart.setPrice(withCatalogue, withCatalogue[0], 1500.0)
+        assertEquals(listOf(3), merged.filter { it.productId == "p1" }.map { it.quantity })
+        // Prix négatif : rien ne change
+        assertEquals(negotiated, Cart.setPrice(negotiated, negotiated[0], -1.0))
+    }
 }
+
