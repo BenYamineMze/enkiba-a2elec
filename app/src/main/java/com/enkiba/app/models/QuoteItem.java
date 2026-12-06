@@ -29,6 +29,10 @@ public class QuoteItem implements Serializable {
     private double unitPrice;
     @SerializedName("total_price")
     private double totalPrice;
+    /** Archivé par une clôture de période : la ligne est retirée du téléphone. */
+    @SerializedName("archived_at")
+    private String archivedAt;
+
     @SerializedName("updated_at")
     private String updatedAt;
 
@@ -70,4 +74,6 @@ public class QuoteItem implements Serializable {
 
     public String getSyncStatus() { return syncStatus; }
     public void setSyncStatus(String syncStatus) { this.syncStatus = syncStatus; }
+
+    public String getArchivedAt() { return archivedAt; }
 }

@@ -146,6 +146,34 @@ object EnkibaPdf {
         file.takeIf { b.writeTo(it) }
     }.getOrNull()
 
+    /** Récapitulatif d'une clôture de période : totaux et ventes nettes par mois. */
+    fun closingReport(
+        context: Context, shop: ShopDetails, periodLabel: String, months: List<Triple<String, Int, Double>>,
+        gross: Double, refunds: Double, margin: Double?, salesCount: Int,
+    ): File? = runCatching {
+        val b = PdfBuilder(context, shop)
+        b.shopHeader(shop, "Clôture", listOf(periodLabel, "$salesCount vente${if (salesCount > 1) "s" else ""}", "Édité le ${PdfText.longDateTime(Date())}"))
+        b.table(
+            listOf(PdfColumn("Mois", 50f), PdfColumn("Ventes", 20f, Paint.Align.RIGHT), PdfColumn("Encaissé net", 30f, Paint.Align.RIGHT)),
+            months.map { (label, count, net) -> listOf(PdfCell(label), PdfCell(count.toString()), PdfCell(kmf(net))) },
+            fontSize = 9f,
+        )
+        b.totals(
+            listOfNotNull(
+                "Chiffre d'affaires brut" to kmf(gross),
+                "Remboursements" to "− ${kmf(refunds)}",
+                margin?.let { "Marge brute" to kmf(it) },
+            ),
+            "Encaissé net", kmf(gross - refunds), eur(gross - refunds),
+            listOf(
+                "Ventes, retours et devis clos de la période sont archivés : retirés de l'application, conservés sur le serveur.",
+                "Le détail complet est dans le classeur Excel de la clôture.",
+            ),
+        )
+        val file = PdfFolder.REPORTS.file(context, PdfText.reportFileName("Cloture", Date()))
+        file.takeIf { b.writeTo(it) }
+    }.getOrNull()
+
     /** Rapport d'inventaire : écarts (manquants, surplus) chiffrés, puis articles non comptés. */
     fun inventoryReport(context: Context, review: InventoryReview, shop: ShopDetails, startedAt: String?): File? = runCatching {
         val b = PdfBuilder(context, shop)

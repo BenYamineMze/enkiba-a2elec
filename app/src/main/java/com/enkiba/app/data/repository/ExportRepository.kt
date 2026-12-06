@@ -23,8 +23,15 @@ class ExportRepository(context: Context) {
     private val db = AppDatabase.get(appContext)
     private val session = SessionManager(appContext)
 
-    suspend fun export(month: MonthKey): File = withContext(Dispatchers.IO) {
+    suspend fun export(month: MonthKey): File {
         val (start, end) = monthRangeUtc(month)
+        val shop = ShopStore.get(appContext, session.shopId)
+        val stamp = "%04d-%02d".format(month.year, month.month + 1)
+        return exportRange(start, end, "${month.longLabel} ${month.year}", "Export_${PdfText.safeFilePart(shop.name)}_$stamp.xlsx")
+    }
+
+    /** Classeur d'une période quelconque [start, end[ (dates UTC « yyyy-MM-ddTHH:mm »), ex. une clôture. */
+    suspend fun exportRange(start: String, end: String, period: String, fileName: String): File = withContext(Dispatchers.IO) {
         val dao = db.exportDao()
         val data = ExportData(
             sales = dao.sales(start, end),
@@ -34,9 +41,7 @@ class ExportRepository(context: Context) {
             margins = db.costDao().marginRowsBetween(start, end),
         )
         val shop = ShopStore.get(appContext, session.shopId)
-        val period = "${month.longLabel} ${month.year}"
-        val stamp = "%04d-%02d".format(month.year, month.month + 1)
-        val file = PdfFolder.EXPORTS.file(appContext, "Export_${PdfText.safeFilePart(shop.name)}_$stamp.xlsx")
+        val file = PdfFolder.EXPORTS.file(appContext, fileName)
         FileOutputStream(file).use { XlsxWriter.write(AccountingExport.sheets(data, shop.name, period), it) }
         file
     }

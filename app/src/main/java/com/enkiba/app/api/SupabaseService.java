@@ -3,6 +3,7 @@ package com.enkiba.app.api;
 import com.enkiba.app.models.AuditLogEntry;
 import com.enkiba.app.models.AuthResponse;
 import com.enkiba.app.models.ChatMessageRow;
+import com.enkiba.app.models.ClosingRow;
 import com.enkiba.app.models.Client;
 import com.enkiba.app.models.InventoryCountRow;
 import com.enkiba.app.models.InventorySessionRow;
@@ -32,6 +33,7 @@ import retrofit2.http.Header;
 import retrofit2.http.Headers;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
+import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface SupabaseService {
@@ -96,6 +98,25 @@ public interface SupabaseService {
     /** Admin de la boutique ou super-admin : rôle d'un membre ({"p_shop", "p_user", "p_role": "admin"|"seller"}). */
     @POST("rest/v1/rpc/set_member_role")
     Call<Void> setMemberRole(@Body JsonObject body);
+
+    // Clôtures de période (admins) : liste, clôture, réouverture, fichiers dans le stockage « closings »
+    @GET("rest/v1/period_closings")
+    Call<List<ClosingRow>> getClosings(@Query("shop_id") String shopFilter, @Query("select") String select,
+                                       @Query("order") String order);
+
+    /** {"p_id", "p_shop", "p_until"} ; renvoie le nombre de ventes archivées. */
+    @POST("rest/v1/rpc/close_period")
+    Call<Integer> closePeriod(@Body JsonObject body);
+
+    @POST("rest/v1/rpc/reopen_period")
+    Call<Void> reopenPeriod(@Body JsonObject body);
+
+    @POST("storage/v1/object/closings/{path}")
+    Call<Void> uploadClosingFile(@Path(value = "path", encoded = true) String path, @Header("x-upsert") String upsert,
+                                 @Body okhttp3.RequestBody file);
+
+    @GET("storage/v1/object/closings/{path}")
+    Call<okhttp3.ResponseBody> downloadClosingFile(@Path(value = "path", encoded = true) String path);
 
     /** Super-admin : se rattacher à une boutique comme admin ({"p_shop": "<uuid>"}). */
     @POST("rest/v1/rpc/join_shop_as_admin")
