@@ -33,6 +33,7 @@ import retrofit2.http.Header;
 import retrofit2.http.Headers;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
 
@@ -44,6 +45,21 @@ public interface SupabaseService {
 
     @POST("auth/v1/token?grant_type=password")
     Call<AuthResponse> login(@Body Map<String, String> credentials);
+
+    /** « Mot de passe oublié » : Supabase envoie un code par e-mail (réponse identique si l'adresse est inconnue). */
+    @Headers("Content-Type: application/json")
+    @POST("auth/v1/recover")
+    Call<Void> recoverPassword(@Body JsonObject body);
+
+    /** Vérifie le code reçu ({"type": "recovery", "email", "token"}) : renvoie une session temporaire. */
+    @Headers("Content-Type: application/json")
+    @POST("auth/v1/verify")
+    Call<AuthResponse> verifyRecovery(@Body JsonObject body);
+
+    /** Nouveau mot de passe de l'utilisateur du jeton ({"password"}). */
+    @Headers("Content-Type: application/json")
+    @PUT("auth/v1/user")
+    Call<JsonObject> updatePassword(@Header("Authorization") String bearer, @Body JsonObject body);
 
     @GET("rest/v1/profiles")
     Call<List<Profile>> getProfile(@Query("id") String idFilter, @Query("select") String select);

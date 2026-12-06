@@ -1,5 +1,6 @@
 package com.enkiba.app.ui.login
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ fun LoginScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onLogin: () -> Unit,
+    onForgot: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     Box(
@@ -121,6 +123,9 @@ fun LoginScreen(
                         }
                     } else {
                         PrimaryButton("Se connecter", onClick = { focus.clearFocus(); onLogin() }, modifier = Modifier.fillMaxWidth())
+                    }
+                    TextButton(onClick = onForgot, enabled = !state.loading, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("Mot de passe oublié ?")
                     }
                 }
             }

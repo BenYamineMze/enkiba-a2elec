@@ -34,6 +34,10 @@
         </activity>
 
         <activity android:name=".ui.home.HomeActivity"/>
+        <activity android:name=".ui.password.ForgotPasswordActivity"
+            android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".ui.password.ChangePasswordActivity"
+            android:windowSoftInputMode="adjustResize"/>
         <!-- Verrouillage par code PIN : absent des écrans récents, pour ne pas s'y retrouver seul -->
         <activity android:name=".ui.lock.LockActivity"
             android:excludeFromRecents="true"/>
