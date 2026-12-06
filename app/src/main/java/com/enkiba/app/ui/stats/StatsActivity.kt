@@ -55,6 +55,7 @@ class StatsActivity : ComponentActivity() {
                         onNavigate = { tab -> AppNavigator.open(this, tab, isAdmin = true) },
                         onNewSale = { AppNavigator.newSale(this) },
                         onExport = viewModel::export,
+                        onClosing = { startActivity(Intent(this, com.enkiba.app.ui.closing.ClosingActivity::class.java)) },
                         onMissingCost = {
                             startActivity(Intent(this, ProductsActivity::class.java).putExtra(ProductsActivity.EXTRA_MISSING_COST, true))
                         },

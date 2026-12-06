@@ -219,5 +219,22 @@ class RoomDaoTest {
         dao.applyRemote(message("m2", "awa", "2026-11-01T10:00:00Z"))
         assertEquals(listOf("m4", "m3"), dao.visible().map { it.id })
     }
+
+    // ---------------------------------------------------------------- clôture
+
+    @Test
+    fun venteArchiveeRetireeAvecSesLignesEtRetours() {
+        db.productDao().insert(product("p1", 10))
+        db.saleDao().insertSale(sale("s1"))
+        db.saleDao().insertItem(item("i1", "s1", "p1", 3))
+        db.stockDao().insertReturn(ret("r1", "s1", "i1", "p1", 1))
+        db.costDao().upsertSaleItemCost(SaleItemCostEntity("i1", "s", 60.0, null))
+        assertEquals(1, db.archiveDao().salesBefore("2026-11-01T00:00"))
+        assertEquals(200.0, db.archiveDao().netBefore("2026-11-01T00:00"), 0.001)
+        db.archiveDao().removeSale("s1")
+        assertEquals(0, db.archiveDao().salesBefore("2026-11-01T00:00"))
+        assertEquals(0, db.saleDao().getItems("s1").size)
+        assertEquals(0, db.costDao().marginRowsBetween("2026-10-01T00:00", "2026-11-01T00:00").size)
+    }
 }
 

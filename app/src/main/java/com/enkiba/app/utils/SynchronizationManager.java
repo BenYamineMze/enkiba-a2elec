@@ -73,6 +73,8 @@ public class SynchronizationManager {
     private final CostRoomDao costDao;
     private final InventoryRoomDao inventoryDao;
     private final ChatRoomDao chatDao;
+    /** Lignes archivées par une clôture : retirées du téléphone à leur réception. */
+    private final com.enkiba.app.data.local.dao.ArchiveRoomDao archiveDao;
     private final Context context;
     private final SessionManager sessionManager;
 
@@ -88,6 +90,7 @@ public class SynchronizationManager {
         this.costDao = AppDatabase.get(context).costDao();
         this.inventoryDao = AppDatabase.get(context).inventoryDao();
         this.chatDao = AppDatabase.get(context).chatDao();
+        this.archiveDao = AppDatabase.get(context).archiveDao();
         this.sessionManager = new SessionManager(context);
     }
 
@@ -661,19 +664,19 @@ public class SynchronizationManager {
                 Client::getUpdatedAt, syncDao::upsertClient);
         pullTable(shop, "sales",
                 since -> supabaseService.pullSales(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                SaleHeader::getUpdatedAt, syncDao::upsertSale);
+                SaleHeader::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeSale(r.getId()); else syncDao.upsertSale(r); });
         pullTable(shop, "sale_items",
                 since -> supabaseService.pullSaleItems(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                SaleItem::getUpdatedAt, syncDao::upsertSaleItem);
+                SaleItem::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeSaleItem(r.getId()); else syncDao.upsertSaleItem(r); });
         pullTable(shop, "sale_returns",
                 since -> supabaseService.pullSaleReturns(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                SaleReturn::getUpdatedAt, syncDao::upsertSaleReturn);
+                SaleReturn::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeReturn(r.getId()); else syncDao.upsertSaleReturn(r); });
         pullTable(shop, "quotes",
                 since -> supabaseService.pullQuotes(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                Quote::getUpdatedAt, syncDao::upsertQuote);
+                Quote::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeQuote(r.getId()); else syncDao.upsertQuote(r); });
         pullTable(shop, "quote_items",
                 since -> supabaseService.pullQuoteItems(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                QuoteItem::getUpdatedAt, syncDao::upsertQuoteItem);
+                QuoteItem::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeQuoteItem(r.getId()); else syncDao.upsertQuoteItem(r); });
         pullCosts(shop, shopFilter);
         pullChat(shop, shopFilter);
         pullTable(shop, "inventory_sessions",

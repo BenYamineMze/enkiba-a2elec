@@ -66,6 +66,8 @@
 
         <activity android:name=".ui.products.QrListActivity" />
 
+        <activity android:name=".ui.closing.ClosingActivity" />
+
         <activity android:name=".ui.chat.ChatActivity"
             android:windowSoftInputMode="adjustResize"/>
 

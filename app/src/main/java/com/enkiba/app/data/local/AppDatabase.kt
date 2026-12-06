@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.enkiba.app.data.local.dao.ArchiveRoomDao
 import com.enkiba.app.data.local.dao.ChatRoomDao
 import com.enkiba.app.data.local.dao.ClientRoomDao
 import com.enkiba.app.data.local.dao.CostRoomDao
@@ -72,6 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun exportDao(): ExportRoomDao
     abstract fun inventoryDao(): InventoryRoomDao
     abstract fun chatDao(): ChatRoomDao
+    abstract fun archiveDao(): ArchiveRoomDao
 
     companion object {
         const val DATABASE_NAME = "stock.db"
