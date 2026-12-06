@@ -82,4 +82,19 @@ object Cart {
         if (capped <= 0) return lines - line
         return lines.map { if (it == line) it.copy(quantity = capped) else it }
     }
+
+    /**
+     * Change le prix d'une ligne déjà dans le panier (négociation). Si l'article a déjà une
+     * ligne à ce prix, les deux lignes sont fusionnées.
+     */
+    fun setPrice(lines: List<CartLine>, line: CartLine, unitPrice: Double): List<CartLine> {
+        if (unitPrice < 0.0 || unitPrice == line.unitPrice) return lines
+        val twin = lines.firstOrNull { it !== line && it.productId == line.productId && it.unitPrice == unitPrice }
+        return if (twin != null) {
+            lines.filter { it !== line }.map { if (it === twin) it.copy(quantity = it.quantity + line.quantity) else it }
+        } else {
+            lines.map { if (it === line) it.copy(unitPrice = unitPrice) else it }
+        }
+    }
 }
+

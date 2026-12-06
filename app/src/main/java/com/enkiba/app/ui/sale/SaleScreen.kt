@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -95,6 +96,11 @@ data class SaleActions(
     val onEditorDismiss: () -> Unit = {},
     val onOpenCheckout: (CheckoutMode) -> Unit = {},
     val onLineQuantity: (CartLine, Int) -> Unit = { _, _ -> },
+    val onLinePrice: (CartLine) -> Unit = {},
+    val onLinePriceChange: (String) -> Unit = {},
+    val onLinePriceConfirm: (Boolean) -> Unit = {},
+    val onLinePriceReset: () -> Unit = {},
+    val onLinePriceDismiss: () -> Unit = {},
     val onCheckoutChange: ((Checkout) -> Checkout) -> Unit = {},
     val onCheckoutSubmit: () -> Unit = {},
     val onCheckoutDismiss: () -> Unit = {},
@@ -168,6 +174,14 @@ fun SaleScreen(state: SaleUiState, actions: SaleActions) {
                     horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
+                    // Rappel : le + ajoute au prix catalogue, la carte ouvre quantité et prix négocié
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            "Touchez un article pour choisir la quantité ou négocier le prix ; + l'ajoute au prix catalogue.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     items(state.visibleProducts, key = { it.id }) { p ->
                         ProductCard(p, inCart = state.inCart(p.id), onClick = { actions.onProductClick(p) }, onAdd = { actions.onQuickAdd(p) })
                     }
@@ -188,6 +202,7 @@ fun SaleScreen(state: SaleUiState, actions: SaleActions) {
     }
 
     state.editor?.let { ItemEditorDialog(it, actions) }
+    state.linePrice?.let { LinePriceDialog(it, actions) }
     state.checkout?.let { CheckoutSheet(state, it, actions) }
 }
 
@@ -360,6 +375,45 @@ private fun ItemEditorDialog(editor: ItemEditor, actions: SaleActions) {
     )
 }
 
+/** Négociation du prix d'une ligne du panier. */
+@Composable
+private fun LinePriceDialog(editor: LinePriceEditor, actions: SaleActions) {
+    val line = editor.line
+    if (editor.confirmDiscountPercent != null) {
+        AlertDialog(
+            onDismissRequest = { actions.onLinePriceChange(editor.priceText) },
+            title = { Text("Remise importante") },
+            text = { Text("Remise de ${editor.confirmDiscountPercent} % sur ${line.name} (prix catalogue ${formatKmf(line.listPrice)} KMF). Confirmer ?") },
+            confirmButton = { TextButton(onClick = { actions.onLinePriceConfirm(true) }) { Text("Confirmer") } },
+            dismissButton = { TextButton(onClick = { actions.onLinePriceChange(editor.priceText) }) { Text("Modifier") } },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = actions.onLinePriceDismiss,
+        title = { Text("Négocier : ${line.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Text("Prix catalogue ${formatKmf(line.listPrice)} KMF · quantité ${line.quantity}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EnkibaTextField(
+                    value = editor.priceText,
+                    onValueChange = actions.onLinePriceChange,
+                    label = "Prix unitaire négocié (KMF)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                editor.price?.let { Text("Total ligne : ${formatKmf(it * line.quantity)} KMF", style = MaterialTheme.typography.titleSmall) }
+                editor.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                if (line.negotiated) {
+                    TextButton(onClick = actions.onLinePriceReset) { Text("Revenir au prix catalogue") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { actions.onLinePriceConfirm(false) }) { Text("Appliquer") } },
+        dismissButton = { TextButton(onClick = actions.onLinePriceDismiss) { Text("Annuler") } },
+    )
+}
+
 /** Quantité avec boutons − / + et saisie directe. */
 @Composable
 private fun QuantityStepper(value: String, onValueChange: (String) -> Unit) {
@@ -415,6 +469,17 @@ private fun CheckoutSheet(state: SaleUiState, checkout: Checkout, actions: SaleA
                             "${formatKmf(line.unitPrice)} KMF" + if (line.negotiated) " · négocié (${formatKmf(line.listPrice)})" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (line.negotiated) colors.peach.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // Négocier le prix d'un article déjà dans le panier
+                        Text(
+                            if (line.negotiated) "Modifier le prix" else "Négocier",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.link,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(role = Role.Button, onClickLabel = "Négocier le prix de ${line.name}") { actions.onLinePrice(line) }
+                                .padding(vertical = 6.dp),
                         )
                     }
                     IconButton(onClick = { actions.onLineQuantity(line, line.quantity - 1) }) {

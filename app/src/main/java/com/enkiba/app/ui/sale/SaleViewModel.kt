@@ -16,6 +16,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** Négociation du prix d'une ligne déjà dans le panier. */
+data class LinePriceEditor(
+    val line: CartLine,
+    val priceText: String,
+    val error: String? = null,
+    /** Remise importante en attente de confirmation (pourcentage). */
+    val confirmDiscountPercent: Int? = null,
+) {
+    val price: Double? get() = priceText.trim().replace(',', '.').toDoubleOrNull()
+}
+
 /** Saisie d'un article à ajouter (quantité, prix négocié facultatif). */
 data class ItemEditor(
     val product: Product,
@@ -64,6 +75,8 @@ data class SaleUiState(
     val category: String? = null, // null = toutes
     val cart: List<CartLine> = emptyList(),
     val editor: ItemEditor? = null,
+    /** Négociation du prix d'une ligne du panier. */
+    val linePrice: LinePriceEditor? = null,
     val checkout: Checkout? = null,
     val message: String? = null,
     val event: SaleEvent? = null,
@@ -155,6 +168,37 @@ class SaleViewModel(application: Application) : AndroidViewModel(application) {
                         Math.round(Cart.discountRate(editor.product.price, price) * 100).toInt()))
                 }
             else -> addToCart(editor.product, qty, price)
+        }
+    }
+
+    // --- Négociation d'une ligne du panier ---
+
+    fun openLinePrice(line: CartLine) = _state.update { it.copy(linePrice = LinePriceEditor(line, formatPrice(line.unitPrice))) }
+
+    fun updateLinePrice(text: String) = _state.update { s ->
+        s.copy(linePrice = s.linePrice?.copy(priceText = text.filter { c -> c.isDigit() || c == ',' || c == '.' }, error = null, confirmDiscountPercent = null))
+    }
+
+    fun dismissLinePrice() = _state.update { it.copy(linePrice = null) }
+
+    /** Revient au prix catalogue (annule la négociation). */
+    fun resetLinePrice() {
+        val e = _state.value.linePrice ?: return
+        _state.update { s -> s.copy(cart = Cart.setPrice(s.cart, e.line, e.line.listPrice), linePrice = null) }
+    }
+
+    /** Valide le nouveau prix ; plus de 20 % de remise demande une seconde validation. */
+    fun confirmLinePrice(discountConfirmed: Boolean = false) {
+        val e = _state.value.linePrice ?: return
+        val price = e.price
+        when {
+            price == null || price < 0 -> _state.update { it.copy(linePrice = e.copy(error = "Prix invalide")) }
+            !discountConfirmed && Cart.needsDiscountConfirmation(e.line.listPrice, price) -> _state.update {
+                it.copy(linePrice = e.copy(confirmDiscountPercent = Math.round(Cart.discountRate(e.line.listPrice, price) * 100).toInt()))
+            }
+            else -> _state.update { s ->
+                s.copy(cart = Cart.setPrice(s.cart, e.line, price), linePrice = null, message = "${e.line.name} : ${formatPrice(price)} KMF")
+            }
         }
     }
 
