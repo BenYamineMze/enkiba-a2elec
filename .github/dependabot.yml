@@ -12,6 +12,11 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "com.android.application"
         update-types: ["version-update:semver-major"]
+      # Kotlin 2.5+ exige un Gradle plus récent que 8.13 : à monter avec Gradle et AGP (correctifs acceptés)
+      - dependency-name: "org.jetbrains.kotlin*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "kotlin"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # OkHttp 5 : majeure, à migrer en une fois (okhttp et logging-interceptor) et à tester dans l'app
       - dependency-name: "com.squareup.okhttp3:*"
         update-types: ["version-update:semver-major"]
