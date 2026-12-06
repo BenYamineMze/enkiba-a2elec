@@ -1,0 +1,13 @@
+<!-- Supabase → Authentication → Emails → Templates → « Reset password »
+     Objet : Votre code Enkiba pour changer de mot de passe
+     L'app attend le CODE ({{ .Token }}), pas un lien. -->
+<div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; color: #17241F;">
+  <h2 style="color: #0E7A4F; margin-bottom: 8px;">Enkiba</h2>
+  <p>Bonjour,</p>
+  <p>Vous avez demandé à changer le mot de passe de votre compte Enkiba. Saisissez ce code dans l'application :</p>
+  <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px; background: #DDF5EA; color: #0B3B27;
+            padding: 16px; text-align: center; border-radius: 12px;">{{ .Token }}</p>
+  <p>Ce code est valable une heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail :
+     votre mot de passe ne change pas.</p>
+  <p style="color: #5E6E68; font-size: 12px;">E-mail envoyé automatiquement par Enkiba, merci de ne pas y répondre.</p>
+</div>
