@@ -93,6 +93,10 @@ public interface SupabaseService {
     @GET("rest/v1/shop_members")
     Call<List<JsonObject>> getMembershipsDetailed(@Query("user_id") String userIdFilter, @Query("select") String select);
 
+    /** Admin de la boutique ou super-admin : rôle d'un membre ({"p_shop", "p_user", "p_role": "admin"|"seller"}). */
+    @POST("rest/v1/rpc/set_member_role")
+    Call<Void> setMemberRole(@Body JsonObject body);
+
     /** Super-admin : se rattacher à une boutique comme admin ({"p_shop": "<uuid>"}). */
     @POST("rest/v1/rpc/join_shop_as_admin")
     Call<Void> joinShopAsAdmin(@Body JsonObject body);

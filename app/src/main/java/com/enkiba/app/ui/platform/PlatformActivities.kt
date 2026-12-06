@@ -79,6 +79,9 @@ class ShopAdminActivity : ComponentActivity() {
                     onConfirmSuspend = viewModel::toggleSuspension,
                     onCancelSuspend = viewModel::cancelSuspend,
                     onMessageShown = viewModel::consumeMessage,
+                    onRole = viewModel::askRole,
+                    onConfirmRole = viewModel::confirmRole,
+                    onCancelRole = viewModel::cancelRole,
                 )
             }
         }

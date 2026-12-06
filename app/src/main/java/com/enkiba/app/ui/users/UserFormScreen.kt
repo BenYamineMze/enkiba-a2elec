@@ -30,6 +30,7 @@ import com.enkiba.app.ui.components.EmptyState
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.PrimaryButton
+import com.enkiba.app.ui.components.SegmentedTabs
 import com.enkiba.app.ui.components.ScreenHeader
 import com.enkiba.app.ui.theme.Spacing
 
@@ -45,7 +46,7 @@ fun UserFormScreen(
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(
-                title = if (f.isNew) "Nouveau vendeur" else "Modifier le vendeur",
+                title = if (f.isNew) "Nouveau membre" else "Modifier le vendeur",
                 subtitle = if (f.isNew) null else f.email,
                 onBack = onBack,
             )
@@ -72,6 +73,25 @@ fun UserFormScreen(
                             )
                         }
                     }
+                    // Rôle choisi à la création ; ensuite, il se change depuis l'écran Équipe
+                    if (f.isNew) {
+                        EnkibaCard(Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                Text("Rôle", style = MaterialTheme.typography.titleSmall)
+                                SegmentedTabs(
+                                    options = listOf("Vendeur", "Admin"),
+                                    selectedIndex = if (f.admin) 1 else 0,
+                                    onSelect = { i -> if (enabled) onChange { it.copy(admin = i == 1) } },
+                                )
+                                Text(
+                                    if (f.admin) "Un admin gère le catalogue, le stock, l'équipe, les prix d'achat et les statistiques, comme vous."
+                                    else "Un vendeur encaisse, fait des devis et consulte le catalogue.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                     EnkibaCard(Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             Text("Connexion", style = MaterialTheme.typography.titleSmall)
@@ -87,7 +107,7 @@ fun UserFormScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                             )
                             Text(
-                                if (f.isNew) "Au moins ${UserForm.MIN_PASSWORD} caractères. Communiquez-le au vendeur : il pourra se connecter tout de suite."
+                                if (f.isNew) "Au moins ${UserForm.MIN_PASSWORD} caractères. Communiquez-le à la personne : elle pourra se connecter tout de suite."
                                 else "Laissez vide pour garder le mot de passe actuel.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -103,7 +123,7 @@ fun UserFormScreen(
                             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         }
                     } else {
-                        PrimaryButton(if (f.isNew) "Créer le vendeur" else "Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
+                        PrimaryButton(if (f.isNew) "Créer le compte" else "Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
                     }
                     Text(
                         "Une connexion internet est nécessaire pour enregistrer.",

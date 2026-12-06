@@ -1,5 +1,13 @@
 package com.enkiba.app.ui.users
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +60,9 @@ data class TeamActions(
     val onAdd: () -> Unit = {},
     val onEdit: (TeamMember) -> Unit = {},
     val onToggle: (TeamMember, Boolean) -> Unit = { _, _ -> },
+    val onRole: (TeamMember) -> Unit = {},
+    val onConfirmRole: () -> Unit = {},
+    val onCancelRole: () -> Unit = {},
     val onConfirmDeactivate: () -> Unit = {},
     val onCancelDeactivate: () -> Unit = {},
     val onRefresh: () -> Unit = {},
@@ -72,7 +83,7 @@ fun TeamScreen(state: TeamUiState, myUserId: String?, actions: TeamActions) {
                 subtitle = if (state.loading || state.error != null) null
                 else "${state.activeSellers} vendeur${if (state.activeSellers > 1) "s" else ""} actif${if (state.activeSellers > 1) "s" else ""}",
                 onBack = actions.onBack,
-                actions = { SquareIconButton(Icons.Rounded.PersonAdd, "Ajouter un vendeur", onClick = actions.onAdd) },
+                actions = { SquareIconButton(Icons.Rounded.PersonAdd, "Ajouter un membre", onClick = actions.onAdd) },
             )
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions.onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -92,7 +103,8 @@ fun TeamScreen(state: TeamUiState, myUserId: String?, actions: TeamActions) {
                         }
                         item {
                             Text(
-                                "Un vendeur désactivé ne peut plus se connecter ; ses ventes restent dans l'historique.",
+                                "Un vendeur désactivé ne peut plus se connecter ; ses ventes restent dans l'historique. " +
+                                    "Le menu ⋮ d'un membre permet de le nommer admin ou de le repasser vendeur ; la boutique garde toujours au moins un admin.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = Spacing.sm),
@@ -103,6 +115,28 @@ fun TeamScreen(state: TeamUiState, myUserId: String?, actions: TeamActions) {
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+    }
+
+    state.confirmRole?.let { m ->
+        val toAdmin = !m.isAdmin
+        val isMe = m.userId == myUserId
+        AlertDialog(
+            onDismissRequest = actions.onCancelRole,
+            title = { Text(if (toAdmin) "Nommer ${m.fullName} admin ?" else if (isMe) "Repasser vendeur ?" else "Repasser ${m.fullName} vendeur ?") },
+            text = {
+                Text(
+                    when {
+                        toAdmin -> "Comme vous, cette personne pourra gérer le catalogue, le stock, l'équipe et les inventaires, " +
+                            "et verra les prix d'achat et les statistiques. Elle devra se reconnecter ou attendre la prochaine synchronisation."
+                        isMe -> "Vous perdrez l'accès à l'équipe, aux prix d'achat et aux statistiques de cette boutique. " +
+                            "Un autre admin pourra vous redonner ce rôle."
+                        else -> "Cette personne gardera son compte mais n'aura plus accès à l'équipe, aux prix d'achat ni aux statistiques."
+                    },
+                )
+            },
+            confirmButton = { TextButton(onClick = actions.onConfirmRole) { Text(if (toAdmin) "Nommer admin" else "Repasser vendeur") } },
+            dismissButton = { TextButton(onClick = actions.onCancelRole) { Text("Annuler") } },
+        )
     }
 
     state.confirmDeactivate?.let { m ->
@@ -146,12 +180,31 @@ private fun MemberRow(m: TeamMember, isMe: Boolean, busy: Boolean, actions: Team
                 if (!m.active) StatusChip("Désactivé", colors.neutral)
             }
         }
-        if (!m.isAdmin) {
-            if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.primary)
-            else Switch(
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.primary)
+        } else if (!m.isAdmin) {
+            Switch(
                 checked = m.active,
                 onCheckedChange = { actions.onToggle(m, it) },
                 modifier = Modifier.semantics { contentDescription = if (m.active) "Désactiver ${m.fullName}" else "Activer ${m.fullName}" },
+            )
+        }
+        RoleMenu(m, isMe, busy, actions)
+    }
+}
+
+/** Menu ⋮ : nommer admin ou repasser vendeur. */
+@Composable
+private fun RoleMenu(m: TeamMember, isMe: Boolean, busy: Boolean, actions: TeamActions) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = !busy) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = "Rôle de ${m.fullName}")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(if (!m.isAdmin) "Nommer admin" else if (isMe) "Repasser vendeur (moi)" else "Repasser vendeur") },
+                onClick = { open = false; actions.onRole(m) },
             )
         }
     }
