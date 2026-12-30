@@ -1,7 +1,5 @@
 package com.enkiba.app.ui.home
 
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,16 +13,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.PointOfSale
+import androidx.compose.material.icons.rounded.RequestQuote
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -46,6 +40,7 @@ import com.enkiba.app.models.SaleHeader
 import com.enkiba.app.ui.components.AmountText
 import com.enkiba.app.ui.components.EmptyState
 import com.enkiba.app.ui.components.EnkibaCard
+import com.enkiba.app.ui.components.EnkibaIcons
 import com.enkiba.app.ui.components.IconBadge
 import com.enkiba.app.ui.components.ListRow
 import com.enkiba.app.ui.components.ProgressRing
@@ -156,33 +151,14 @@ private fun Header(state: HomeUiState, actions: HomeActions) {
             onSync = actions.onSync,
             onAvatarClick = { menuOpen = true },
         )
-        Box(Modifier.align(Alignment.TopEnd).padding(end = Spacing.screen, top = 56.dp)) {
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(text = { Text("Mon profil") }, onClick = { menuOpen = false; actions.onProfile() })
-                DropdownMenuItem(
-                    text = { Text(if (state.pinEnabled) "Code PIN : activé" else "Code PIN") },
-                    onClick = { menuOpen = false; actions.onPinSettings() },
-                )
-                DropdownMenuItem(
-                    text = { Text("Thème : ${themeMode.label}") },
-                    onClick = { menuOpen = false; themeDialog = true },
-                )
-                if (state.isAdmin) {
-                    DropdownMenuItem(text = { Text("Ma boutique") }, onClick = { menuOpen = false; actions.onShop() })
-                    DropdownMenuItem(text = { Text("Gestion des utilisateurs") }, onClick = { menuOpen = false; actions.onManageUsers() })
-                }
-                if (state.shopCount > 1) {
-                    DropdownMenuItem(text = { Text("Changer de boutique") }, onClick = { menuOpen = false; actions.onSwitchShop() })
-                }
-                // Super-administrateur : toutes les boutiques de la plateforme
-                if (state.isSuperAdmin) {
-                    DropdownMenuItem(text = { Text("Toutes les boutiques") }, onClick = { menuOpen = false; actions.onShops() })
-                }
-                actions.onOpenDesignCatalog?.let { open ->
-                    DropdownMenuItem(text = { Text("Catalogue design (dev)") }, onClick = { menuOpen = false; open() })
-                }
-                DropdownMenuItem(text = { Text("Déconnexion") }, onClick = { menuOpen = false; actions.onLogout() })
-            }
+        if (menuOpen) {
+            UserMenuSheet(
+                state = state,
+                themeLabel = themeMode.label,
+                actions = actions,
+                onTheme = { themeDialog = true },
+                onDismiss = { menuOpen = false },
+            )
         }
     }
 }
@@ -236,19 +212,19 @@ private fun Tiles(data: HomeData, isAdmin: Boolean, actions: HomeActions, modifi
     val colors = EnkibaTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            StatTile(colors.mint, Icons.Rounded.ShoppingBag, data.todaySalesCount.toString(), "Ventes du jour",
+            StatTile(colors.mint, Icons.Rounded.PointOfSale, data.todaySalesCount.toString(), "Ventes du jour",
                 Modifier.weight(1f), onClick = actions.onTodaySales)
-            StatTile(colors.peach, Icons.Rounded.Warning, data.lowStockCount.toString(), "Stock faible",
+            StatTile(colors.peach, EnkibaIcons.BoxAlert, data.lowStockCount.toString(), "Stock faible",
                 Modifier.weight(1f), onClick = actions.onLowStock)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            StatTile(colors.sky, Icons.Rounded.Description, data.openQuotesCount.toString(), "Devis en cours",
+            StatTile(colors.sky, Icons.Rounded.RequestQuote, data.openQuotesCount.toString(), "Devis en cours",
                 Modifier.weight(1f), onClick = actions.onOpenQuotes)
             if (isAdmin) {
-                StatTile(colors.lavender, Icons.Rounded.BarChart, formatKmfCompact(data.stockValue), "Valeur du stock (KMF)",
+                StatTile(colors.lavender, Icons.Rounded.AccountBalanceWallet, formatKmfCompact(data.stockValue), "Valeur du stock (KMF)",
                     Modifier.weight(1f), onClick = actions.onStockValue)
             } else {
-                StatTile(colors.lavender, Icons.Rounded.Inventory2, data.productCount.toString(), "Articles en catalogue",
+                StatTile(colors.lavender, EnkibaIcons.Box, data.productCount.toString(), "Articles en catalogue",
                     Modifier.weight(1f), onClick = actions.onStockValue)
             }
         }

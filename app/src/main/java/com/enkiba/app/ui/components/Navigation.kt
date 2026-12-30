@@ -1,39 +1,50 @@
 package com.enkiba.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
-/** Une destination de la barre de navigation. */
-data class NavDestination(val label: String, val icon: ImageVector)
+/** Une destination de la barre : icône au trait, pleine quand l'onglet est sélectionné. */
+data class NavDestination(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 /**
- * Barre de navigation flottante (carte blanche) avec un bouton central « Nouvelle vente »,
- * centré verticalement dans la barre. Les destinations sont réparties de part et d'autre.
+ * Barre de navigation flottante. L'onglet actif a son icône pleine dans une pastille ;
+ * le bouton « Vendre », surélevé, reste au centre même avec un nombre impair d'onglets.
  */
 @Composable
 fun FloatingBottomBar(
@@ -41,63 +52,114 @@ fun FloatingBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     centerActionLabel: String,
+    centerActionDescription: String,
+    centerActionIcon: ImageVector,
     onCenterAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.large
+    val shape = MaterialTheme.shapes.extraLarge
     val half = (destinations.size + 1) / 2
-    Box(modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
+    Box(modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.lg).height(BAR_HEIGHT + RAISE)) {
         Row(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(BAR_HEIGHT)
                 .softShadow(shape, 14.dp)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+                .padding(horizontal = 6.dp)
+                .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             destinations.forEachIndexed { index, d ->
-                if (index == half) {
-                    // Bouton central « Nouvelle vente », centré dans la barre
-                    SquareIconButton(
-                        icon = Icons.Rounded.Add,
-                        contentDescription = centerActionLabel,
-                        onClick = onCenterAction,
-                        filled = true,
-                        size = 52.dp,
-                    )
-                }
-                NavItem(d, selected = index == selectedIndex, onClick = { onSelect(index) })
+                if (index == half) Spacer(Modifier.width(CENTER_WIDTH))
+                // Chaque côté occupe la même largeur, quel que soit son nombre d'onglets
+                val side = if (index < half) half else destinations.size - half
+                NavItem(d, selected = index == selectedIndex, onClick = { onSelect(index) }, modifier = Modifier.weight(1f / side))
             }
         }
+        CenterAction(
+            centerActionLabel, centerActionDescription, centerActionIcon, onCenterAction,
+            Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+private val BAR_HEIGHT = 72.dp
+private val RAISE = 16.dp
+private val CENTER_WIDTH = 72.dp
+
+@Composable
+private fun CenterAction(label: String, description: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier) {
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier = modifier
+            .width(CENTER_WIDTH)
+            .height(BAR_HEIGHT + RAISE)
+            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = null) { onClick(); true }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .softShadow(shape, 10.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(27.dp))
+        }
+        NavLabel(label, bold = true, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
 @Composable
-private fun NavItem(destination: NavDestination, selected: Boolean, onClick: () -> Unit) {
-    val color = if (selected) EnkibaTheme.colors.link else MaterialTheme.colorScheme.onSurfaceVariant
+private fun NavItem(destination: NavDestination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val color by animateColorAsState(
+        if (selected) EnkibaTheme.colors.link else MaterialTheme.colorScheme.onSurfaceVariant, label = "onglet",
+    )
     Column(
-        modifier = Modifier
-            .widthIn(min = 52.dp)
-            .clip(MaterialTheme.shapes.small)
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icon(destination.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(
-            destination.label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                letterSpacing = MaterialTheme.typography.bodySmall.letterSpacing,
-            ),
-            color = color,
-        )
+        Box(
+            modifier = Modifier
+                .size(width = 48.dp, height = 30.dp)
+                .clip(CircleShape)
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (selected) destination.selectedIcon else destination.icon,
+                contentDescription = null, tint = color, modifier = Modifier.size(22.dp),
+            )
+        }
+        NavLabel(destination.label, bold = selected, color = color)
     }
 }
+
+@Composable
+private fun NavLabel(text: String, bold: Boolean, color: Color) = Text(
+    text,
+    style = MaterialTheme.typography.labelSmall.copy(
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
+        letterSpacing = MaterialTheme.typography.bodySmall.letterSpacing,
+    ),
+    color = color,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+)
 
 /** En-tête d'écran : retour facultatif, titre, sous-titre, actions à droite. */
 @Composable

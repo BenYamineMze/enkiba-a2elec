@@ -3,13 +3,17 @@ package com.enkiba.app.ui.navigation
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.enkiba.app.ui.history.HistoryActivity
+import com.enkiba.app.ui.components.EnkibaIcons
 import com.enkiba.app.ui.components.FloatingBottomBar
 import com.enkiba.app.ui.components.NavDestination
 import com.enkiba.app.ui.home.HomeActivity
@@ -19,10 +23,10 @@ import com.enkiba.app.ui.stats.StatsActivity
 
 /** Onglets de la barre de navigation (les statistiques sont réservées aux admins). */
 enum class AppTab(val destination: NavDestination) {
-    HOME(NavDestination("Accueil", Icons.Rounded.Home)),
-    PRODUCTS(NavDestination("Produits", Icons.Rounded.Inventory2)),
-    HISTORY(NavDestination("Historique", Icons.Rounded.History)),
-    STATS(NavDestination("Stats", Icons.Rounded.BarChart)),
+    HOME(NavDestination("Accueil", Icons.Outlined.Home, Icons.Rounded.Home)),
+    PRODUCTS(NavDestination("Produits", EnkibaIcons.BoxOutline, EnkibaIcons.Box)),
+    HISTORY(NavDestination("Historique", Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Rounded.ReceiptLong)),
+    STATS(NavDestination("Stats", Icons.Outlined.Assessment, Icons.Rounded.Assessment)),
     ;
 
     companion object {
@@ -44,7 +48,9 @@ fun AppBottomBar(
         destinations = tabs.map { it.destination },
         selectedIndex = tabs.indexOf(selected),
         onSelect = { i -> if (tabs[i] != selected) onTab(tabs[i]) },
-        centerActionLabel = "Nouvelle vente",
+        centerActionLabel = "Vendre",
+        centerActionDescription = "Nouvelle vente",
+        centerActionIcon = Icons.Rounded.AddShoppingCart,
         onCenterAction = onNewSale,
         modifier = modifier,
     )

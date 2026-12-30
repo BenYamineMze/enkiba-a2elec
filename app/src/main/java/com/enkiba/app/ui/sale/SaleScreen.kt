@@ -26,11 +26,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ElectricalServices
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Remove
@@ -139,7 +139,7 @@ fun SaleScreen(state: SaleUiState, actions: SaleActions) {
             ScreenHeader(
                 title = "Nouvelle vente",
                 onBack = actions.onBack,
-                actions = { SquareIconButton(Icons.Rounded.History, "Historique des ventes", onClick = actions.onHistory) },
+                actions = { SquareIconButton(Icons.AutoMirrored.Rounded.ReceiptLong, "Historique des ventes", onClick = actions.onHistory) },
             )
             SearchField(
                 value = state.query,
