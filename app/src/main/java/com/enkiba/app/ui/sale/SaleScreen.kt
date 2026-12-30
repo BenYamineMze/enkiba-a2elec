@@ -75,6 +75,7 @@ import com.enkiba.app.ui.components.SearchField
 import com.enkiba.app.ui.components.SegmentedTabs
 import com.enkiba.app.ui.components.SquareIconButton
 import com.enkiba.app.ui.components.StatusChip
+import com.enkiba.app.ui.components.enkibaSwitchColors
 import com.enkiba.app.ui.components.formatKmf
 import com.enkiba.app.ui.components.softShadow
 import com.enkiba.app.ui.theme.EnkibaTheme
@@ -356,7 +357,7 @@ private fun ItemEditorDialog(editor: ItemEditor, actions: SaleActions) {
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Prix négocié", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = editor.negotiated, onCheckedChange = { on -> actions.onEditorChange { it.copy(negotiated = on) } })
+                    Switch(colors = enkibaSwitchColors(), checked = editor.negotiated, onCheckedChange = { on -> actions.onEditorChange { it.copy(negotiated = on) } })
                 }
                 if (editor.negotiated) {
                     EnkibaTextField(
@@ -509,7 +510,7 @@ private fun CheckoutSheet(state: SaleUiState, checkout: Checkout, actions: SaleA
                         Text("Facture avec client", style = MaterialTheme.typography.bodyLarge)
                         Text("Le PDF s'ouvre après l'encaissement", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = checkout.withInvoice, onCheckedChange = { on -> actions.onCheckoutChange { it.copy(withInvoice = on) } })
+                    Switch(colors = enkibaSwitchColors(), checked = checkout.withInvoice, onCheckedChange = { on -> actions.onCheckoutChange { it.copy(withInvoice = on) } })
                 }
             } else {
                 StatusChip("Valable 30 jours", colors.sky)

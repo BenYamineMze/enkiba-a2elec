@@ -41,6 +41,10 @@ internal val LightColors = lightColorScheme(
     background = Background,
     onBackground = TextPrimary,
     surface = Surface,
+    // Fenêtres, menus et panneaux : sans ces valeurs, Material les teinte en mauve
+    surfaceContainerLow = Surface,
+    surfaceContainer = Surface,
+    surfaceContainerHigh = Surface,
     onSurface = TextPrimary,
     surfaceVariant = Color(0xFFEEF2F0),
     onSurfaceVariant = TextSecondary,
@@ -64,6 +68,10 @@ internal val DarkColors = darkColorScheme(
     background = DarkBackground,
     onBackground = DarkTextPrimary,
     surface = DarkSurface,
+    // Fenêtres, menus et panneaux : sans ces valeurs, Material les teinte en mauve
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurface,
+    surfaceContainerHigh = DarkSurface,
     onSurface = DarkTextPrimary,
     surfaceVariant = Color(0xFF222E29),
     onSurfaceVariant = DarkTextSecondary,
