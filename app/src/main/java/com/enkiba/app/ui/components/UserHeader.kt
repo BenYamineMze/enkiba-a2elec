@@ -61,6 +61,13 @@ fun initialsOf(firstName: String?, lastName: String?): String {
     return listOfNotNull(f, l).joinToString("").ifEmpty { "?" }
 }
 
+/** Initiales de l'utilisateur ; sans nom au profil, tirées de l'e-mail (« mze.ben… » → « MB »). */
+fun userInitials(firstName: String?, lastName: String?, email: String?): String {
+    if (!firstName.isNullOrBlank() || !lastName.isNullOrBlank()) return initialsOf(firstName, lastName)
+    val parts = email?.substringBefore('@')?.split('.', '_', '-', '+')?.filter { it.any(Char::isLetter) } ?: return "?"
+    return initialsOf(parts.getOrNull(0), parts.getOrNull(1))
+}
+
 /**
  * En-tête de l'accueil : date, salutation, rôle, bouton de synchronisation avec pastille
  * d'état, avatar (initiales) qui ouvre le menu utilisateur.
@@ -113,10 +120,7 @@ fun UserHeader(
         }
 
         // Avatar : initiales, ouvre le menu (profil, déconnexion)
-        // Sans nom au profil : initiales tirées de l'e-mail (« mze.ben… » → « MB »)
-        val initials = if (!firstName.isNullOrBlank() || !lastName.isNullOrBlank()) initialsOf(firstName, lastName)
-        else email?.substringBefore('@')?.split('.', '_', '-', '+')?.filter { p -> p.any(Char::isLetter) }
-            ?.let { parts -> initialsOf(parts.getOrNull(0), parts.getOrNull(1)) } ?: "?"
+        val initials = userInitials(firstName, lastName, email)
         Box(
             modifier = Modifier
                 .size(Spacing.touch)

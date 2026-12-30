@@ -26,11 +26,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ElectricalServices
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Remove
@@ -75,6 +75,7 @@ import com.enkiba.app.ui.components.SearchField
 import com.enkiba.app.ui.components.SegmentedTabs
 import com.enkiba.app.ui.components.SquareIconButton
 import com.enkiba.app.ui.components.StatusChip
+import com.enkiba.app.ui.components.enkibaSwitchColors
 import com.enkiba.app.ui.components.formatKmf
 import com.enkiba.app.ui.components.softShadow
 import com.enkiba.app.ui.theme.EnkibaTheme
@@ -139,7 +140,7 @@ fun SaleScreen(state: SaleUiState, actions: SaleActions) {
             ScreenHeader(
                 title = "Nouvelle vente",
                 onBack = actions.onBack,
-                actions = { SquareIconButton(Icons.Rounded.History, "Historique des ventes", onClick = actions.onHistory) },
+                actions = { SquareIconButton(Icons.AutoMirrored.Rounded.ReceiptLong, "Historique des ventes", onClick = actions.onHistory) },
             )
             SearchField(
                 value = state.query,
@@ -356,7 +357,7 @@ private fun ItemEditorDialog(editor: ItemEditor, actions: SaleActions) {
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Prix négocié", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = editor.negotiated, onCheckedChange = { on -> actions.onEditorChange { it.copy(negotiated = on) } })
+                    Switch(colors = enkibaSwitchColors(), checked = editor.negotiated, onCheckedChange = { on -> actions.onEditorChange { it.copy(negotiated = on) } })
                 }
                 if (editor.negotiated) {
                     EnkibaTextField(
@@ -509,7 +510,7 @@ private fun CheckoutSheet(state: SaleUiState, checkout: Checkout, actions: SaleA
                         Text("Facture avec client", style = MaterialTheme.typography.bodyLarge)
                         Text("Le PDF s'ouvre après l'encaissement", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = checkout.withInvoice, onCheckedChange = { on -> actions.onCheckoutChange { it.copy(withInvoice = on) } })
+                    Switch(colors = enkibaSwitchColors(), checked = checkout.withInvoice, onCheckedChange = { on -> actions.onCheckoutChange { it.copy(withInvoice = on) } })
                 }
             } else {
                 StatusChip("Valable 30 jours", colors.sky)

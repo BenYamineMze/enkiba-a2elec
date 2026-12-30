@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,6 +35,7 @@ import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.PrimaryButton
 import com.enkiba.app.ui.components.ScreenHeader
+import com.enkiba.app.ui.components.enkibaSwitchColors
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
@@ -147,11 +147,7 @@ fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: Boolean,
         }
         Switch(
             checked = checked, onCheckedChange = null, enabled = enabled,
-            // Éteint : la pastille par défaut se voit à peine sur le fond clair
-            colors = SwitchDefaults.colors(
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
+            colors = enkibaSwitchColors(),
         )
     }
 }
