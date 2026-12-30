@@ -35,6 +35,7 @@ class ProductDetailActivity : ComponentActivity() {
                 ProductDetailScreen(
                     state = state,
                     onBack = ::finish,
+                    onVisibleChange = viewModel::setVisible,
                     onSell = { p -> startActivity(Intent(this, SaleActivity::class.java).putExtra(SaleActivity.EXTRA_PRODUCT_ID, p.id)) },
                     onEdit = { p -> startActivity(Intent(this, ProductFormActivity::class.java).putExtra(ProductFormActivity.EXTRA_PRODUCT_ID, p.id)) },
                 )

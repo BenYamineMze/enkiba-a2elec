@@ -45,6 +45,7 @@ import com.enkiba.app.ui.components.StatTile
 import com.enkiba.app.ui.components.StatusChip
 import com.enkiba.app.ui.components.formatKmf
 import com.enkiba.app.ui.components.formatKmfCompact
+import com.enkiba.app.ui.storefront.SwitchRow
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
@@ -54,6 +55,7 @@ fun ProductDetailScreen(
     onBack: () -> Unit,
     onSell: (Product) -> Unit,
     onEdit: (Product) -> Unit,
+    onVisibleChange: (Boolean) -> Unit = {},
 ) {
     val colors = EnkibaTheme.colors
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
@@ -114,6 +116,17 @@ fun ProductDetailScreen(
                         EnkibaCard(Modifier.fillMaxWidth()) {
                             Text("Description", style = MaterialTheme.typography.titleMedium)
                             Text(p.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = Spacing.sm))
+                        }
+                    }
+                    // Site vitrine : seulement si la boutique est en ligne
+                    if (state.site != null) {
+                        EnkibaCard(Modifier.fillMaxWidth()) {
+                            SwitchRow(
+                                title = "Visible sur le site",
+                                detail = state.site.error
+                                    ?: if (state.site.visible) "Les clients voient l'article et son prix." else "L'article n'apparaît pas sur le site.",
+                                checked = state.site.visible, enabled = !state.site.saving, onChange = onVisibleChange,
+                            )
                         }
                     }
                     // Code QR (à imprimer ou scanner en caisse)
