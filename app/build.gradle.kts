@@ -42,8 +42,8 @@ android {
         targetSdk = 36
         // versionCode : toujours supérieur à la version publiée (v1 = 10).
         // versionName : doit correspondre au tag de release (vX.Y.Z), vérifié par la CI.
-        versionCode = 15
-        versionName = "2.4.0"
+        versionCode = 16
+        versionName = "2.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
