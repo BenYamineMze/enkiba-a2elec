@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Product, Shop, Storefront } from './api'
+import { artFor, type Art } from './art'
+import {
+  categories, categoryOf, changeQuantity, listLines, listMessage, mosaic, search, tintFor, total,
+  type Category, type Line, type List, type Sort,
+} from './catalog'
+import { formatPrice, initials, whatsappLink, whatsappNumber } from './format'
+import { Hero } from './Hero'
+import { Icon } from './Icon'
+
+const PAGE = 24
+
+const Drawing = ({ art }: { art: Art }) => (
+  // SVG construit par art.ts, sans aucun texte venant de la base
+  <svg viewBox="0 0 200 200" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art.svg }} />
+)
+const tintOf = (p: Product) => tintFor(artFor(p.name, p.category))
+const drawingOf = (p: Product) => <Drawing art={artFor(p.name, p.category)} />
+
+/** Liste gardée dans le navigateur, une par boutique. Le site marche aussi sans stockage. */
+function useList(slug: string): [List, (id: string, delta: number) => void] {
+  const key = `enkiba-liste-${slug}`
+  const [list, setList] = useState<List>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
+      if (!saved || typeof saved !== 'object') return {}
+      return Object.fromEntries(Object.entries(saved).filter(([, n]) => Number.isInteger(n) && (n as number) > 0)) as List
+    } catch { return {} }
+  })
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(list)) } catch { /* navigation privée */ }
+  }, [key, list])
+  return [list, (id, delta) => setList((l) => changeQuantity(l, id, delta))]
+}
+
+const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView()
+
+export function ShopPage({ shop, products }: Storefront) {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('')
+  const [sort, setSort] = useState<Sort>('')
+  const [shown, setShown] = useState(PAGE)
+  const [opened, setOpened] = useState<Product | null>(null)
+  const [listOpen, setListOpen] = useState(false)
+  const [list, change] = useList(shop.slug)
+
+  const cats = useMemo(() => categories(products), [products])
+  const found = useMemo(() => search(products, query, category, sort), [products, query, category, sort])
+  const lines = useMemo(() => listLines(list, products), [list, products])
+  const count = lines.reduce((n, l) => n + l.quantity, 0)
+
+  useEffect(() => { document.title = shop.name }, [shop.name])
+
+  const pick = (name: string) => { setCategory(name); setQuery(''); setShown(PAGE) }
+  const badge = count > 0 && <span className="count">{count}</span>
+  const heading = query.trim() ? `${found.length} résultat${found.length > 1 ? 's' : ''} pour « ${query.trim()} »` : category || 'Au magasin'
+
+  return (
+    <>
+      <Hero
+        title={shop.title || `Bienvenue chez ${shop.name}`}
+        query={query}
+        onQuery={(q) => { setQuery(q); setCategory(''); setShown(PAGE) }}
+        onSearch={() => scrollTo('articles')}
+        header={
+          <header className="top">
+            <a className="brand" href="#accueil"><span className="mono">{initials(shop.name)}</span>{shop.name}</a>
+            <nav aria-label="Menu"><a href="#rayons">Rayons</a><a href="#articles">Articles</a><a href="#magasin">Le magasin</a></nav>
+            <button className="bag" type="button" onClick={() => setListOpen(true)}><Icon name="bag" />Ma liste{badge}</button>
+          </header>
+        }
+      />
+      <main>
+        {cats.length > 1 && <Aisles cats={cats} onPick={(name) => { pick(name); scrollTo('articles') }} />}
+
+        <section id="articles" className="wrap">
+          <div className="head"><h2 aria-live="polite">{heading}</h2></div>
+          <div className="bar">
+            <div className="chips">
+              {['', ...cats.map((c) => c.name)].map((name) => (
+                <button key={name} type="button" aria-pressed={name === category} onClick={() => pick(name)}>{name || 'Tout'}</button>
+              ))}
+            </div>
+            <select id="tri" aria-label="Trier" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+              <option value="">De A à Z</option><option value="up">Prix croissant</option><option value="down">Prix décroissant</option>
+            </select>
+          </div>
+          <div className="grid">
+            {found.slice(0, shown).map((p) => (
+              <article key={p.id} className={p.available === false ? 'card out' : 'card'}>
+                {p.available === false && <span className="tag">En rupture</span>}
+                <button type="button" className="pic" style={{ background: tintOf(p).bg }} aria-label={`${p.name}, voir la fiche`} onClick={() => setOpened(p)}>{drawingOf(p)}</button>
+                <div className="txt">
+                  <h3>{p.name}</h3>
+                  <div className="buy">
+                    <strong>{formatPrice(p.price)}<small>KMF</small></strong>
+                    <button type="button" className={list[p.id] ? 'add in' : 'add'} aria-label={`Ajouter ${p.name} à ma liste${list[p.id] ? ` (${list[p.id]} déjà)` : ''}`} onClick={() => change(p.id, 1)}>
+                      {list[p.id] ? `×${list[p.id]}` : <Icon name="plus" />}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+            {found.length === 0 && <p className="none">{products.length ? 'Aucun article ne correspond. Essayez un autre mot.' : 'Les articles arrivent bientôt.'}</p>}
+          </div>
+          {found.length > shown && <button className="more" type="button" onClick={() => setShown(shown + PAGE)}>Afficher plus d'articles</button>}
+        </section>
+
+        <section className="wrap">
+          <div className="job">
+            <div className="l">
+              <h2>Besoin de plusieurs articles ?</h2>
+              <p>Ajoutez-les avec le bouton&nbsp;+, puis envoyez toute la liste au magasin sur WhatsApp en une fois.</p>
+              <button className="btn" type="button" onClick={() => setListOpen(true)}><Icon name="bag" />Voir ma liste</button>
+            </div>
+            <div className="r">
+              <Reel />
+              <div className="chat">
+                <p>Bonjour, voici ma liste :</p>
+                <ul>{products.filter((p) => p.available !== false).slice(0, 3).map((p, i) => <li key={p.id}>{p.name}<span>×&nbsp;{[1, 4, 2][i]}</span></li>)}</ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <Contact shop={shop} />
+
+      <div className="dock" role="navigation" aria-label="Menu du téléphone">
+        <a href="#accueil"><Icon name="home" />Accueil</a>
+        <a href={cats.length > 1 ? '#rayons' : '#articles'}><Icon name="tiles" />Rayons</a>
+        <button className="main" type="button" aria-label={`Ma liste, ${count} article${count > 1 ? 's' : ''}`} onClick={() => setListOpen(true)}><Icon name="bag" />{badge}</button>
+        <a href="#articles"><Icon name="box" />Articles</a>
+        <a href="#magasin"><Icon name="pin" />Magasin</a>
+      </div>
+
+      {opened && (
+        <Modal label={opened.name} onClose={() => setOpened(null)}>
+          {(close) => (
+            <div className="sheet">
+              <div className="pic" style={{ background: tintOf(opened).bg }}>{drawingOf(opened)}</div>
+              <div className="d">
+                <span className="kind" style={{ background: tintOf(opened).bg, color: tintOf(opened).ink }}>{categoryOf(opened)}</span>
+                <h2>{opened.name}</h2>
+                <p className="price">{formatPrice(opened.price)}<small>KMF</small></p>
+                {opened.available !== null && <p className={opened.available ? 'stock gap' : 'stock gap no'}>{opened.available ? 'Disponible au magasin' : 'En rupture pour le moment'}</p>}
+                {opened.description && <p className="about">{opened.description}</p>}
+                <button className="btn" type="button" onClick={() => { change(opened.id, 1); close() }}><Icon name="plus" />Ajouter à ma liste</button>
+                <a className="ask" target="_blank" rel="noopener" href={whatsappLink(shop.phone, `Bonjour, une question sur l'article « ${opened.name} » :`)}>Poser une question sur WhatsApp</a>
+              </div>
+            </div>
+          )}
+        </Modal>
+      )}
+      {listOpen && (
+        <Modal label="Ma liste" className="liste" onClose={() => setListOpen(false)}>
+          {(close) => <ListSheet shop={shop} lines={lines} change={change} onBrowse={() => { close(); scrollTo('articles') }} />}
+        </Modal>
+      )}
+    </>
+  )
+}
+
+const SPAN = { big: 'tile big', 1: 'tile', 2: 'tile w2', 4: 'tile w4' } as const
+
+function Aisles({ cats, onPick }: { cats: Category[]; onPick: (name: string) => void }) {
+  const spans = mosaic(cats.length)
+  return (
+    <section id="rayons" className="wrap">
+      <div className="head"><h2>Choisissez votre rayon</h2></div>
+      <div className="bento">
+        {cats.map((c, i) => (
+          <button key={c.name} type="button" className={SPAN[spans[i]!]} style={{ background: c.tint.bg, color: c.tint.ink }} onClick={() => onPick(c.name)}>
+            <h3>{c.name}</h3>
+            <small>{c.count} article{c.count > 1 ? 's' : ''}, dès {formatPrice(c.from)}&nbsp;KMF</small>
+            <Drawing art={c.art} />
+            <span className="go"><Icon name="arrow" /></span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+interface ListSheetProps { shop: Shop; lines: Line[]; change: (id: string, delta: number) => void; onBrowse: () => void }
+
+function ListSheet({ shop, lines, change, onBrowse }: ListSheetProps) {
+  return (
+    <div className="in">
+      <h2>Ma liste</h2>
+      {lines.length === 0 ? (
+        <>
+          <p className="empty">Votre liste est vide. Ajoutez des articles avec le bouton&nbsp;+.</p>
+          <button className="btn" type="button" onClick={onBrowse}>Voir les articles</button>
+        </>
+      ) : (
+        <>
+          <ul>
+            {lines.map(({ product: p, quantity }) => (
+              <li key={p.id}>
+                <span className="pic" style={{ background: tintOf(p).bg }}>{drawingOf(p)}</span>
+                <div><b>{p.name}</b><small>{formatPrice(p.price)}&nbsp;KMF{p.available === false && ' · en rupture'}</small></div>
+                <div className="qty">
+                  <button type="button" aria-label={`Retirer un ${p.name}`} onClick={() => change(p.id, -1)}>−</button>
+                  <span>{quantity}</span>
+                  <button type="button" aria-label={`Ajouter un ${p.name}`} onClick={() => change(p.id, 1)}>+</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="sum">Total<strong>{formatPrice(total(lines))}&nbsp;KMF</strong></p>
+          <a className="btn" target="_blank" rel="noopener" href={whatsappLink(shop.phone, listMessage(lines))}><Icon name="whatsapp" />Envoyer sur WhatsApp</a>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Contact({ shop }: { shop: Shop }) {
+  const number = whatsappNumber(shop.phone)
+  return (
+    <footer id="magasin">
+      <div className="cols">
+        <h2>Passez nous voir</h2>
+        {(shop.address || shop.phone) && (
+          <div>
+            <h3>{shop.address ? 'Adresse' : 'Téléphone'}</h3>
+            {shop.address && <p>{shop.address}</p>}
+            {shop.phone && <p><a href={number ? `tel:+${number}` : `tel:${shop.phone.replace(/[^\d+]/g, '')}`}>{shop.phone}</a></p>}
+          </div>
+        )}
+        {shop.hours && <div><h3>Horaires</h3><p>{shop.hours}</p></div>}
+      </div>
+      <div className="word" aria-hidden="true" style={{ fontSize: `clamp(56px, ${Math.min(31, 178 / Math.max(shop.name.length, 1)).toFixed(1)}vw, 480px)` }}>{shop.name}</div>
+      <div className="by"><span><img src="/favicon.svg" width="26" height="26" alt="" />Boutique gérée avec Enkiba</span></div>
+    </footer>
+  )
+}
+
+/** Fenêtre native : Échap, focus et arrière-plan gérés par le navigateur. */
+function Modal({ label, className, onClose, children }: { label: string; className?: string; onClose: () => void; children: (close: () => void) => ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    if (!dialog.open) dialog.showModal()
+  }, [])
+  const close = () => ref.current?.close()
+  return (
+    <dialog ref={ref} className={className} aria-label={label} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) close() }}>
+      <button className="x" type="button" aria-label="Fermer" onClick={close}><Icon name="close" /></button>
+      {children(close)}
+    </dialog>
+  )
+}
+
+/** Touret de câble du bandeau « Ma liste ». */
+const Reel = () => (
+  <svg viewBox="0 0 520 420" aria-hidden="true">
+    <ellipse cx="290" cy="392" rx="210" ry="18" fill="#bfe5d3" />
+    <circle cx="330" cy="216" r="176" fill="#b98a55" />
+    <circle cx="290" cy="216" r="173" fill="#e9c493" stroke="#cfa06a" strokeWidth="6" />
+    {[0, 60, 120].map((a) => <path key={a} d="M126 216h328" stroke="#d9b07b" strokeWidth="4" transform={`rotate(${a} 290 216)`} />)}
+    <circle cx="290" cy="216" r="104" fill="#0b3b27" />
+    {[96, 84, 72, 60].map((r) => <circle key={r} cx="290" cy="216" r={r} fill="none" stroke="#1f6b4a" strokeWidth="4" />)}
+    <circle cx="290" cy="216" r="46" fill="#dcb37f" />
+    <circle cx="290" cy="216" r="17" fill="#6d4c28" />
+  </svg>
+)

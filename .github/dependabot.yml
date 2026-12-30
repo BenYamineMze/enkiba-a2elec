@@ -28,3 +28,11 @@ updates:
     target-branch: "develop"
     schedule:
       interval: "monthly"
+  - package-ecosystem: "npm"
+    directory: "/web"
+    target-branch: "develop"
+    schedule:
+      interval: "monthly"
+    groups:
+      web:
+        patterns: ["*"]

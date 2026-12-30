@@ -16,5 +16,16 @@ Kotlin et Java · Jetpack Compose (Material 3) · Room · Retrofit2 · Supabase 
 2. Créer `local.properties` (voir `docs/WORKFLOW.md`, section Configuration)
 3. Ouvrir dans Android Studio, puis Run
 
+## Site vitrine
+
+Dossier `web/` (React, Vite) : une page publique par boutique (`/a2elec`), sur la même base Supabase.
+Seules les fonctions `storefront` et `storefront_shops` sont ouvertes aux visiteurs.
+
+```bash
+cd web && npm install && npm run dev   # http://localhost:5180, base de dev
+npm test                               # tests
+npm run build                          # version de production, base de prod
+```
+
 ## Branches
 `main` = production · `develop` = intégration · `feature/*`, `hotfix/*`
