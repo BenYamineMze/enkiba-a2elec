@@ -1,0 +1,42 @@
+import { supabase } from './config'
+
+export interface Shop {
+  name: string
+  slug: string
+  title: string
+  address: string
+  phone: string
+  hours: string
+}
+
+export interface Product {
+  id: string
+  name: string
+  category: string
+  description: string
+  price: number
+  /** null : la boutique n'affiche pas la disponibilité. */
+  available: boolean | null
+}
+
+export interface Storefront {
+  shop: Shop
+  products: Product[]
+}
+
+/** Les deux seules fonctions que la base ouvre aux visiteurs (migration storefront). */
+async function rpc<T>(name: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${supabase.url}/rest/v1/rpc/${name}?${new URLSearchParams(params)}`, {
+    headers: { apikey: supabase.key },
+    signal: signal ?? null,
+  })
+  if (!res.ok) throw new Error(`${name} : HTTP ${res.status}`)
+  return res.json() as Promise<T>
+}
+
+/** null : boutique inconnue, suspendue ou pas en ligne (la base ne dit pas laquelle des trois). */
+export const fetchStorefront = (slug: string, signal?: AbortSignal) =>
+  rpc<Storefront | null>('storefront', { p_slug: slug }, signal)
+
+export const fetchShops = (signal?: AbortSignal) =>
+  rpc<Pick<Shop, 'name' | 'slug'>[]>('storefront_shops', {}, signal)
