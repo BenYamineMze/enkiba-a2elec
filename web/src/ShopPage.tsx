@@ -90,15 +90,13 @@ export function ShopPage({ shop, products }: Storefront) {
             {found.slice(0, shown).map((p) => (
               <article key={p.id} className={p.available === false ? 'card out' : 'card'}>
                 {p.available === false && <span className="tag">En rupture</span>}
-                <button type="button" className="pic" style={{ background: tintOf(p).bg }} aria-label={`${p.name}, voir la fiche`} onClick={() => setOpened(p)}>{drawingOf(p)}</button>
+                <div className="shot">
+                  <button type="button" className="pic" style={{ background: tintOf(p).bg }} aria-label={`${p.name}, voir la fiche`} onClick={() => setOpened(p)}>{drawingOf(p)}</button>
+                  <Pick name={p.name} quantity={list[p.id] ?? 0} onChange={(delta) => change(p.id, delta)} />
+                </div>
                 <div className="txt">
                   <h3>{p.name}</h3>
-                  <div className="buy">
-                    <strong>{formatPrice(p.price)}<small>KMF</small></strong>
-                    <button type="button" className={list[p.id] ? 'add in' : 'add'} aria-label={`Ajouter ${p.name} à ma liste${list[p.id] ? ` (${list[p.id]} déjà)` : ''}`} onClick={() => change(p.id, 1)}>
-                      {list[p.id] ? `×${list[p.id]}` : <Icon name="plus" />}
-                    </button>
-                  </div>
+                  <strong>{formatPrice(p.price)}<small>KMF</small></strong>
                 </div>
               </article>
             ))}
@@ -111,7 +109,7 @@ export function ShopPage({ shop, products }: Storefront) {
           <div className="job">
             <div className="l">
               <h2>Besoin de plusieurs articles ?</h2>
-              <p>Ajoutez-les avec le bouton&nbsp;+, puis envoyez toute la liste au magasin sur WhatsApp en une fois.</p>
+              <p>Touchez le sac sur chaque article, puis envoyez toute la liste au magasin sur WhatsApp en une fois.</p>
               <button className="btn" type="button" onClick={() => setListOpen(true)}><Icon name="bag" />Voir ma liste</button>
             </div>
             <div className="r">
@@ -162,6 +160,25 @@ export function ShopPage({ shop, products }: Storefront) {
   )
 }
 
+/** Dans le coin découpé de l'image : un sac discret, puis « − 2 + » une fois l'article choisi. */
+function Pick({ name, quantity, onChange }: { name: string; quantity: number; onChange: (delta: number) => void }) {
+  const chosen = quantity > 0
+  return (
+    <div className={chosen ? 'pick on' : 'pick'}>
+      <div className="pill">
+        {chosen && <>
+          <button type="button" aria-label={`Retirer un ${name}`} onClick={() => onChange(-1)}><Icon name="minus" /></button>
+          <span aria-live="polite">{quantity}</span>
+        </>}
+        {/* Même bouton dans les deux états : le clavier garde sa place */}
+        <button type="button" aria-label={chosen ? `Ajouter un ${name}` : `Ajouter ${name} à ma liste`} onClick={() => onChange(1)}>
+          <Icon name={chosen ? 'plus' : 'bag'} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 const SPAN = { big: 'tile big', 1: 'tile', 2: 'tile w2', 4: 'tile w4' } as const
 
 function Aisles({ cats, onPick }: { cats: Category[]; onPick: (name: string) => void }) {
@@ -191,7 +208,7 @@ function ListSheet({ shop, lines, change, onBrowse }: ListSheetProps) {
       <h2>Ma liste</h2>
       {lines.length === 0 ? (
         <>
-          <p className="empty">Votre liste est vide. Ajoutez des articles avec le bouton&nbsp;+.</p>
+          <p className="empty">Votre liste est vide. Touchez le sac sur un article pour l'ajouter.</p>
           <button className="btn" type="button" onClick={onBrowse}>Voir les articles</button>
         </>
       ) : (

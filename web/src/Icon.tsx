@@ -4,6 +4,7 @@ const ICONS = {
   search: <g {...stroke}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></g>,
   bag: <path {...stroke} strokeWidth={2} d="M5 8h14l-1.2 11.2A2 2 0 0 1 15.8 21H8.2a2 2 0 0 1-2-1.8zM8.500 8V6.500a3.500 3.500 0 0 1 7 0V8" />,
   plus: <path {...stroke} strokeWidth={2.8} d="M12 5v14M5 12h14" />,
+  minus: <path {...stroke} strokeWidth={2.8} d="M5 12h14" />,
   close: <path {...stroke} strokeWidth={2.4} d="m5 5 14 14M19 5 5 19" />,
   arrow: <path {...stroke} strokeWidth={2.5} d="M4 12h15M13 6l6 6-6 6" />,
   home: <path fill="currentColor" d="M12 3.500 3.500 11v8.500A1.500 1.500 0 0 0 5 21h4.500v-6h5v6H19a1.500 1.500 0 0 0 1.500-1.500V11z" />,
