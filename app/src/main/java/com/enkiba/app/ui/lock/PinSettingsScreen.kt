@@ -30,6 +30,7 @@ import com.enkiba.app.security.AppLock
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.ScreenHeader
 import com.enkiba.app.ui.components.SecondaryButton
+import com.enkiba.app.ui.components.enkibaSwitchColors
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
@@ -82,7 +83,7 @@ private fun Overview(state: PinSettingsUiState, onBiometric: (Boolean) -> Unit, 
                         Text("Ou le visage, selon le téléphone. Le code reste toujours possible.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = state.biometricOn, onCheckedChange = null)
+                    Switch(colors = enkibaSwitchColors(), checked = state.biometricOn, onCheckedChange = null)
                 }
             }
         }

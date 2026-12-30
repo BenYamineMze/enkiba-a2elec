@@ -42,8 +42,8 @@ android {
         targetSdk = 36
         // versionCode : toujours supérieur à la version publiée (v1 = 10).
         // versionName : doit correspondre au tag de release (vX.Y.Z), vérifié par la CI.
-        versionCode = 16
-        versionName = "2.4.1"
+        versionCode = 17
+        versionName = "2.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -116,7 +116,7 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
 
     implementation ("com.journeyapps:zxing-android-embedded:4.3.0")
-    implementation ("com.google.zxing:core:3.5.4")
+    implementation ("com.google.zxing:core:3.6.0")
 
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")

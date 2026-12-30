@@ -144,7 +144,7 @@ fun HistoryScreen(state: HistoryUiState, actions: HistoryActions) {
             onNewSale = actions.onNewSale,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
         )
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
     }
 }
 

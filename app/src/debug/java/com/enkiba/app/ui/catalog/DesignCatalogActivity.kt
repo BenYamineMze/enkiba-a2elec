@@ -19,11 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -49,7 +47,6 @@ import com.enkiba.app.ui.components.FilterPill
 import com.enkiba.app.ui.components.FloatingBottomBar
 import com.enkiba.app.ui.components.IconBadge
 import com.enkiba.app.ui.components.ListRow
-import com.enkiba.app.ui.components.NavDestination
 import com.enkiba.app.ui.components.PrimaryButton
 import com.enkiba.app.ui.components.ProgressBar
 import com.enkiba.app.ui.components.ProgressRing
@@ -64,6 +61,7 @@ import com.enkiba.app.ui.components.StatusChip
 import com.enkiba.app.ui.components.SyncState
 import com.enkiba.app.ui.components.UserHeader
 import com.enkiba.app.ui.components.formatKmf
+import com.enkiba.app.ui.navigation.AppTab
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
@@ -218,15 +216,12 @@ private fun Catalog(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () -
         }
 
         FloatingBottomBar(
-            destinations = listOf(
-                NavDestination("Accueil", Icons.Rounded.Home),
-                NavDestination("Produits", Icons.Rounded.Inventory2),
-                NavDestination("Historique", Icons.Rounded.History),
-                NavDestination("Stats", Icons.Rounded.BarChart),
-            ),
+            destinations = AppTab.entries.map { it.destination },
             selectedIndex = nav,
             onSelect = { nav = it },
-            centerActionLabel = "Nouvelle vente",
+            centerActionLabel = "Vendre",
+            centerActionDescription = "Nouvelle vente",
+            centerActionIcon = Icons.Rounded.AddShoppingCart,
             onCenterAction = {},
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
         )

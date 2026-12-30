@@ -1,0 +1,25 @@
+# Site vitrine sur un VPS partagé : un conteneur de fichiers statiques, sans port ouvert.
+# Le HTTPS est assuré par le Caddy déjà présent sur le serveur (réseau externe ci-dessous).
+name: enkiba
+services:
+  web:
+    image: caddy:2.10-alpine
+    container_name: enkiba-web
+    volumes:
+      # Dossiers, pas fichiers seuls : une mise à jour est vue sans recréer le conteneur
+      - ./caddy:/etc/caddy:ro
+      - ./site:/srv:ro
+    networks: [proxy]
+    read_only: true
+    tmpfs: [/data, /config, /tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "65534:65534"
+    # Le binaire de l'image porte cette seule capacité : sans elle, il refuse de démarrer
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+    restart: unless-stopped
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK}

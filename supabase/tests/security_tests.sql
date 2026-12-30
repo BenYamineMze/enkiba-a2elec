@@ -25,6 +25,8 @@ declare
   v_msg uuid := gen_random_uuid();
   v_close uuid := gen_random_uuid();
   v_old_sale uuid := gen_random_uuid();
+  v_slug text;
+  v_site jsonb;
   v_qty int;
   v_n int;
 
@@ -349,6 +351,67 @@ begin
   select count(*) into v_qty from public.sales where id = v_old_sale and archived_at is null;
   if v_qty = 1 then ok := ok + 1; else failures := failures || 'réouverture rend la vente'; end if;
   execute 'reset role';
+
+  -- ---------------------------------------------------------------- site vitrine (visiteur sans compte)
+  select slug into v_slug from public.shops where id = v_shop_a;
+  if v_slug like 'boutique-a%' then ok := ok + 1; else failures := failures || ('adresse de la page : ' || coalesce(v_slug, 'vide')); end if;
+
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  execute 'set local role anon';
+  if public.storefront(v_slug) is null then ok := ok + 1; else failures := failures || 'boutique visible sans être en ligne'; end if;
+  execute 'reset role';
+
+  -- Un vendeur ne met pas la boutique en ligne ; un admin ne change pas l'adresse
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.shops set storefront_online = true where id = v_shop_a;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then ok := ok + 1; else failures := failures || 'vendeur met la boutique en ligne'; end if;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    update public.shops set slug = 'autre' where id = v_shop_a;
+    failures := failures || 'admin change l''adresse de la page';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  update public.shops set storefront_online = true where id = v_shop_a;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  execute 'set local role anon';
+  v_site := public.storefront(v_slug);
+  -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'hours', 'name', 'phone', 'slug', 'title']
+     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'name', 'price']
+  then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
+  if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;
+  begin
+    perform count(*) from public.shops;
+    failures := failures || 'visiteur lit la table shops';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  begin
+    perform count(*) from public.product_costs;
+    failures := failures || 'visiteur lit les prix d''achat';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  execute 'reset role';
+  -- Seules les deux fonctions du site sont ouvertes aux visiteurs
+  select count(*) into v_n from pg_catalog.pg_proc f
+   where f.pronamespace = 'public'::regnamespace and has_function_privilege('anon', f.oid, 'execute')
+     and f.proname not in ('storefront', 'storefront_shops');
+  if v_n = 0 then ok := ok + 1; else failures := failures || (v_n || ' autre(s) fonction(s) ouverte(s) aux visiteurs'); end if;
+
+  -- Article retiré du site, disponibilité masquée, boutique suspendue
+  update public.products set storefront_visible = false where shop_id = v_shop_a;
+  if jsonb_array_length(public.storefront(v_slug) -> 'products') = 0 then ok := ok + 1; else failures := failures || 'article masqué encore visible'; end if;
+  update public.products set storefront_visible = true where shop_id = v_shop_a;
+  update public.shops set storefront_show_stock = false where id = v_shop_a;
+  if public.storefront(v_slug) -> 'products' -> 0 -> 'available' = 'null'::jsonb then ok := ok + 1; else failures := failures || 'disponibilité affichée malgré le réglage'; end if;
+  update public.shops set suspended_at = now() where id = v_shop_a;
+  if public.storefront(v_slug) is null then ok := ok + 1; else failures := failures || 'boutique suspendue visible'; end if;
+  update public.shops set suspended_at = null, storefront_online = false, storefront_show_stock = true where id = v_shop_a;
 
   -- La suite des tests reprend avec le vendeur A
   perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);

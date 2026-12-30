@@ -168,7 +168,7 @@ fun ProductsScreen(state: ProductsUiState, actions: ProductsActions) {
             onNewSale = actions.onNewSale,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
         )
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp))
     }
 
     state.pendingDelete?.let { p ->

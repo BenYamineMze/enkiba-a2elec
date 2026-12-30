@@ -1,12 +1,11 @@
 package com.enkiba.app.ui.products
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,14 +16,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +35,7 @@ import com.enkiba.app.models.Product
 import com.enkiba.app.ui.components.AmountText
 import com.enkiba.app.ui.components.EmptyState
 import com.enkiba.app.ui.components.EnkibaCard
+import com.enkiba.app.ui.components.EnkibaIcons
 import com.enkiba.app.ui.components.PrimaryButton
 import com.enkiba.app.ui.components.ProgressRing
 import com.enkiba.app.ui.components.ScreenHeader
@@ -45,6 +45,7 @@ import com.enkiba.app.ui.components.StatTile
 import com.enkiba.app.ui.components.StatusChip
 import com.enkiba.app.ui.components.formatKmf
 import com.enkiba.app.ui.components.formatKmfCompact
+import com.enkiba.app.ui.storefront.SwitchRow
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
@@ -54,6 +55,7 @@ fun ProductDetailScreen(
     onBack: () -> Unit,
     onSell: (Product) -> Unit,
     onEdit: (Product) -> Unit,
+    onVisibleChange: (Boolean) -> Unit = {},
 ) {
     val colors = EnkibaTheme.colors
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
@@ -100,12 +102,12 @@ fun ProductDetailScreen(
                     // Chiffres
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         StatTile(colors.mint, Icons.Rounded.ShoppingBag, p.soldQuantity.toString(), "Vendus (net des retours)", Modifier.weight(1f))
-                        StatTile(colors.peach, Icons.Rounded.Warning, p.lowStockThreshold.toString(), "Seuil d'alerte", Modifier.weight(1f))
+                        StatTile(colors.peach, Icons.Rounded.NotificationsActive, p.lowStockThreshold.toString(), "Seuil d'alerte", Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        StatTile(colors.sky, Icons.Rounded.Inventory2, if (p.initial_stock > 0) p.initial_stock.toString() else "—", "Stock de référence", Modifier.weight(1f))
+                        StatTile(colors.sky, EnkibaIcons.Box, if (p.initial_stock > 0) p.initial_stock.toString() else "—", "Stock de référence", Modifier.weight(1f))
                         if (state.isAdmin) {
-                            StatTile(colors.lavender, Icons.Rounded.Payments, formatKmfCompact(p.price * p.quantity), "Valeur du stock (KMF)", Modifier.weight(1f))
+                            StatTile(colors.lavender, Icons.Rounded.AccountBalanceWallet, formatKmfCompact(p.price * p.quantity), "Valeur du stock (KMF)", Modifier.weight(1f))
                         }
                     }
                     // Prix d'achat et marge : admins seulement
@@ -114,6 +116,17 @@ fun ProductDetailScreen(
                         EnkibaCard(Modifier.fillMaxWidth()) {
                             Text("Description", style = MaterialTheme.typography.titleMedium)
                             Text(p.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = Spacing.sm))
+                        }
+                    }
+                    // Site vitrine : seulement si la boutique est en ligne
+                    if (state.site != null) {
+                        EnkibaCard(Modifier.fillMaxWidth()) {
+                            SwitchRow(
+                                title = "Visible sur le site",
+                                detail = state.site.error
+                                    ?: if (state.site.visible) "Les clients voient l'article et son prix." else "L'article n'apparaît pas sur le site.",
+                                checked = state.site.visible, enabled = !state.site.saving, onChange = onVisibleChange,
+                            )
                         }
                     }
                     // Code QR (à imprimer ou scanner en caisse)

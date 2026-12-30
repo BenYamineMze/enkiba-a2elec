@@ -2,6 +2,7 @@ package com.enkiba.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,9 +12,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
 /**
  * Thème de l'application (Material 3 + couleurs étendues).
@@ -41,8 +42,10 @@ fun EnkibaTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
             typography = EnkibaTypography,
             shapes = EnkibaShapes,
-            content = content,
-        )
+        ) {
+            // Sans cela, un texte posé hors d'une Surface est noir, même en thème sombre
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = content)
+        }
     }
 }
 

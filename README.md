@@ -16,5 +16,25 @@ Kotlin et Java · Jetpack Compose (Material 3) · Room · Retrofit2 · Supabase 
 2. Créer `local.properties` (voir `docs/WORKFLOW.md`, section Configuration)
 3. Ouvrir dans Android Studio, puis Run
 
+## Site vitrine
+
+Dossier `web/` (React, Vite) : une page publique par boutique (`/a2elec`), sur la même base Supabase.
+Seules les fonctions `storefront` et `storefront_shops` sont ouvertes aux visiteurs.
+
+```bash
+cd web && npm install && npm run dev   # http://localhost:5180, base de dev
+npm test                               # tests
+npm run build                          # version de production, base de prod
+```
+
+En ligne (provisoire, VPS partagé) : https://enkiba.vps125300.serveur-vps.net. Mise à jour depuis `develop` :
+
+```bash
+web/deploy/deploy.sh root@vps125300.serveur-vps.net tracker_front
+```
+
+Le site tourne dans son conteneur (`/opt/enkiba`), sans port ouvert. Le HTTPS passe par le Caddy du projet tracker,
+qui doit garder le bloc `web/deploy/public-caddy-block.txt` : le remettre si un déploiement de tracker l'efface.
+
 ## Branches
 `main` = production · `develop` = intégration · `feature/*`, `hotfix/*`

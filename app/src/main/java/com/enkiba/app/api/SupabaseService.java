@@ -1,6 +1,8 @@
 package com.enkiba.app.api;
 
 import com.enkiba.app.models.AuditLogEntry;
+import com.enkiba.app.models.ProductVisibilityRow;
+import com.enkiba.app.models.StorefrontRow;
 import com.enkiba.app.models.AuthResponse;
 import com.enkiba.app.models.ChatMessageRow;
 import com.enkiba.app.models.ClosingRow;
@@ -75,6 +77,25 @@ public interface SupabaseService {
     @Headers({"Content-Type: application/json", "Prefer: return=representation"})
     @PATCH("rest/v1/shops")
     Call<List<Shop>> updateShop(@Query("id") String idFilter, @Body Map<String, Object> fields);
+
+    /** Réglages du site vitrine (admin) ; mêmes policies que « Ma boutique ». */
+    @GET("rest/v1/shops")
+    Call<List<StorefrontRow>> getStorefront(@Query("id") String idFilter, @Query("select") String select);
+
+    @Headers({"Content-Type: application/json", "Prefer: return=representation"})
+    @PATCH("rest/v1/shops")
+    Call<List<StorefrontRow>> updateStorefront(@Query("id") String idFilter, @Query("select") String select,
+                                               @Body Map<String, Object> fields);
+
+    /** Article affiché ou non sur le site (admin). */
+    @GET("rest/v1/products")
+    Call<List<ProductVisibilityRow>> getProductVisibility(@Query("id") String idFilter, @Query("shop_id") String shopFilter,
+                                                          @Query("select") String select);
+
+    @Headers({"Content-Type: application/json", "Prefer: return=representation"})
+    @PATCH("rest/v1/products")
+    Call<List<ProductVisibilityRow>> updateProductVisibility(@Query("id") String idFilter, @Query("shop_id") String shopFilter,
+                                                             @Query("select") String select, @Body Map<String, Object> fields);
 
     /** « Mon profil » : prénom, nom, téléphone (la policy limite à son propre profil). */
     @Headers({"Content-Type: application/json", "Prefer: return=representation"})
