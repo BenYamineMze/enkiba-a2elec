@@ -30,6 +30,7 @@ import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.PrimaryButton
 import com.enkiba.app.ui.components.ScreenHeader
+import com.enkiba.app.ui.components.SecondaryButton
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
@@ -39,6 +40,7 @@ fun ShopScreen(
     state: ShopUiState,
     onChange: ((ShopForm) -> ShopForm) -> Unit,
     onSave: () -> Unit,
+    onStorefront: () -> Unit,
     onBack: () -> Unit,
 ) {
     val f = state.form
@@ -93,6 +95,7 @@ fun ShopScreen(
                 } else {
                     PrimaryButton("Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
                 }
+                SecondaryButton("Site vitrine", onClick = onStorefront, modifier = Modifier.fillMaxWidth())
                 Text(
                     "Une connexion internet est nécessaire pour enregistrer.",
                     style = MaterialTheme.typography.bodySmall,

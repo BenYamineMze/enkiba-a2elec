@@ -147,13 +147,16 @@ fun EnkibaTextField(
     keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
     isError: Boolean = false,
     enabled: Boolean = true,
+    /** Plus d'une ligne : le champ accepte les retours à la ligne. */
+    minLines: Int = 1,
 ) {
     var visible by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.material3.OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        singleLine = true,
+        singleLine = minLines == 1,
+        minLines = minLines,
         enabled = enabled,
         isError = isError,
         modifier = modifier.fillMaxWidth(),
