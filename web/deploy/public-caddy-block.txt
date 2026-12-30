@@ -1,0 +1,7 @@
+
+# Site vitrine Enkiba (projet séparé, /opt/enkiba) : conteneur enkiba-web, sans port ouvert.
+enkiba.vps125300.serveur-vps.net {
+	encode zstd gzip
+	header -Server
+	reverse_proxy enkiba-web:8080
+}

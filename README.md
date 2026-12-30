@@ -27,5 +27,14 @@ npm test                               # tests
 npm run build                          # version de production, base de prod
 ```
 
+En ligne (provisoire, VPS partagé) : https://enkiba.vps125300.serveur-vps.net. Mise à jour depuis `develop` :
+
+```bash
+web/deploy/deploy.sh root@vps125300.serveur-vps.net tracker_front
+```
+
+Le site tourne dans son conteneur (`/opt/enkiba`), sans port ouvert. Le HTTPS passe par le Caddy du projet tracker,
+qui doit garder le bloc `web/deploy/public-caddy-block.txt` : le remettre si un déploiement de tracker l'efface.
+
 ## Branches
 `main` = production · `develop` = intégration · `feature/*`, `hotfix/*`
