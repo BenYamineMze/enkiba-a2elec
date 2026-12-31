@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatPrice } from '../format'
 import { addLine, needsConfirmation, discountRate, money, parsePrice, quantityOf, type CartLine } from './cart'
 import { formatCompact } from './figures'
+import { Icon } from './icons'
 import type { Product } from './model'
 import { filterProducts, levelOf, stockLabel, type StockTab } from './stock'
 import { Header, ProductArt, Search, Segmented, Sheet, Stepper, useMore } from './ui'
@@ -26,12 +27,11 @@ export function Products({ products, isAdmin, cart, onLabels, noCost = false }: 
   const value = products.reduce((sum, p) => sum + p.price * p.quantity, 0)
   return (
     <>
-      <Header title={noCost ? "Sans prix d'achat" : 'Produits'} back={noCost ? '#stats' : undefined} subtitle={`${products.length} article${products.length > 1 ? 's' : ''}${isAdmin ? ` · ${formatCompact(value, formatPrice)} KMF en stock` : ''}`} />
-      <div className="choices">
-        {isAdmin && <a href="#article/nouveau">Nouvel article</a>}
-        <a href="#inventaire">Inventaire</a>
-        <button type="button" disabled={list.length === 0} onClick={() => onLabels(list)}>Étiquettes</button>
-      </div>
+      <Header title={noCost ? "Sans prix d'achat" : 'Produits'} back={noCost ? '#stats' : undefined} subtitle={`${products.length} article${products.length > 1 ? 's' : ''}${isAdmin ? ` · ${formatCompact(value, formatPrice)} KMF en stock` : ''}`}>
+        <button className="square" type="button" aria-label="Étiquettes des codes QR" title="Étiquettes des codes QR" disabled={list.length === 0} onClick={() => onLabels(list)}><Icon name="qr" /></button>
+        <a className="square" href="#inventaire" aria-label="Inventaire" title="Inventaire"><Icon name="checklist" /></a>
+        {isAdmin && <a className="square add" href="#article/nouveau" aria-label="Nouvel article" title="Nouvel article"><Icon name="plus" size={24} /></a>}
+      </Header>
       <Search value={query} onChange={setQuery} label="Nom, catégorie ou code QR" />
       <Segmented label="Stock" value={tab} onChange={setTab} options={{ all: 'Tous', low: `Faible · ${count('low')}`, out: `Rupture · ${count('out')}` }} />
       {list.length === 0 && <p className="none">{products.length === 0 ? noCost ? "Tous les articles ont un prix d'achat." : 'Aucun article dans le catalogue.' : query ? 'Aucun article ne correspond à la recherche.' : tab === 'out' ? 'Aucun article en rupture.' : 'Aucun article en stock faible.'}</p>}

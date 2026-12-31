@@ -25,10 +25,11 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
 }
 
 /** En-tête d'un écran ; `back` : l'écran s'ouvre par-dessus un autre. */
-export const Header = ({ title, subtitle, back }: { title: string; subtitle?: string; back?: string }) => (
+export const Header = ({ title, subtitle, back, children }: { title: string; subtitle?: string; back?: string; /** Boutons à icône, à droite du titre. */ children?: ReactNode }) => (
   <header className="head">
     {back !== undefined && <a className="square" href={back} aria-label="Retour"><Icon name="back" /></a>}
     <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    {children && <div className="tools">{children}</div>}
   </header>
 )
 
