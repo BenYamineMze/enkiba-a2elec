@@ -71,7 +71,8 @@ section>h2{margin:8px 0 12px}
 .sell span{position:relative}.sell i{position:absolute;right:-7px;top:-7px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--ink);color:var(--bg);border:2px solid var(--card);font:700 12px/20px inherit;font-style:normal;text-align:center}
 
 /* Écrans */
-.head{display:flex;align-items:center;gap:14px;min-height:48px}.head p{color:var(--mute);font-size:13px;font-weight:600;margin-top:3px}
+.head{display:flex;align-items:center;gap:14px;min-height:48px}.head .tools{display:flex;gap:8px;flex:none;margin-left:auto}.square:disabled{opacity:.5;cursor:default}.square.add{background:var(--green);color:var(--on-green)}
+.head p{color:var(--mute);font-size:13px;font-weight:600;margin-top:3px}
 .find{position:relative;display:block}.find svg{position:absolute;left:16px;top:16px;color:var(--mute)}
 .find input{width:100%;height:52px;border:1.500px solid var(--edge);border-radius:18px;background:var(--card);padding:0 16px 0 46px;font-size:16px;appearance:none}
 .find input:focus{outline:3px solid var(--green);border-color:transparent}
@@ -108,6 +109,9 @@ small.low,p.low{color:var(--on-peach)!important}small.out,p.out{color:var(--red)
 .choices{display:flex;gap:10px}.choices>*{flex:1;display:grid;place-items:center;min-height:48px;padding:0 6px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);text-align:center;font-weight:700;font-size:14px}.choices button:disabled{opacity:.5;cursor:default}.choices .red{color:var(--red)}
 .notice.list{display:grid;justify-content:stretch;gap:6px}.center{display:flex;align-items:center;text-align:center}
 .item,.pay{display:flex;flex-direction:column;gap:14px}
+.art img,.preview img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.photo{position:relative;flex:none;border-radius:15px}.photo i{position:absolute;right:-6px;bottom:-6px;width:30px;height:30px;border-radius:11px;display:grid;place-items:center;background:var(--green);color:var(--on-green);border:2px solid var(--bg)}
+.preview{width:min(260px,100%);aspect-ratio:1;margin:0 auto;border-radius:26px;overflow:hidden}.preview .art{width:100%;height:100%;border-radius:26px}
 .item header{display:flex;align-items:center;gap:14px;padding-right:44px}.item header h1{font-size:20px;padding:0}.item header .art{width:78px;height:78px}
 .item header p,.about,.pay>p:not([class]),.inside>p:not([class]){color:var(--mute)}
 .line{display:flex;align-items:center;justify-content:space-between;gap:14px}.line.total b{font-size:22px;font-weight:800;letter-spacing:-.02em}

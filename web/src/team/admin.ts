@@ -1,6 +1,6 @@
 import { patchRow, only } from './account'
-import { download, HttpError, request, select, upload } from './http'
-import type { Role, ShopInfo } from './model'
+import { download, HttpError, NetworkError, request, select, upload } from './http'
+import type { Product, Role, ShopInfo } from './model'
 import { memberProblem, shopProblem, UserError, type MemberForm, type ShopForm } from './rules'
 
 // Réglages de la boutique, équipe et boutiques de la plateforme. Le serveur vérifie lui-même les droits.
@@ -42,6 +42,25 @@ export async function loadVisibility(productId: string): Promise<boolean | null>
 }
 export const setVisibility = (productId: string, visible: boolean) =>
   patchRow('products', { id: `eq.${productId}`, select: 'id' }, { storefront_visible: visible })
+
+// --- Photo d'un article
+
+const removePhoto = (path: string) => request(`storage/v1/object/products/${path}`, { method: 'DELETE' }).catch(() => undefined)
+
+/** Remplace la photo ; null la retire. L'ancienne est effacée du serveur : une seule photo par article. */
+export async function savePhoto(shopId: string, product: Pick<Product, 'id' | 'image'>, photo: Blob | null): Promise<void> {
+  const image = photo && `${shopId}/${crypto.randomUUID()}.${photo.type === 'image/webp' ? 'webp' : 'jpg'}`
+  // Nom jamais réutilisé : les navigateurs peuvent garder le fichier un an
+  if (image) await upload(`products/${image}`, photo, { 'Cache-Control': 'max-age=31536000' })
+  try {
+    await patchRow('products', { id: `eq.${product.id}`, select: 'id' }, { image })
+  } catch (e) {
+    // Réponse perdue : l'article porte peut-être déjà la nouvelle photo, on la laisse
+    if (image && !(e instanceof NetworkError)) await removePhoto(image)
+    throw e
+  }
+  if (product.image) await removePhoto(product.image)
+}
 
 // --- Inventaire (la validation corrige le stock sur le serveur)
 

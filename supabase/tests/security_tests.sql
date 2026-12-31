@@ -385,6 +385,32 @@ begin
   exception when insufficient_privilege then ok := ok + 1;
   end;
   update public.shops set storefront_online = true where id = v_shop_a;
+
+  -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
+  begin
+    insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
+    update public.products set image = v_shop_a || '/' || v_product || '.webp' where id = v_product;
+    ok := ok + 1;
+  exception when others then failures := failures || ('admin ajoute une photo : ' || sqlerrm);
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('products', v_shop_b || '/' || v_product || '.webp');
+    failures := failures || 'admin A range une photo chez B';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  begin
+    update public.products set image = v_shop_b || '/' || v_product || '.webp' where id = v_product;
+    failures := failures || 'article avec la photo d''une autre boutique';
+  exception when check_violation then ok := ok + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product2 || '.webp');
+    failures := failures || 'vendeur range une photo';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
   execute 'reset role';
 
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -392,7 +418,7 @@ begin
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
   if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'hours', 'name', 'phone', 'slug', 'title']
-     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'name', 'price']
+     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;
   begin

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { artFor } from '../art'
 import { tintFor } from '../catalog'
-import { Drawing } from '../Drawing'
+import { Picture } from '../Picture'
 import { Icon } from './icons'
 import { messageOf } from './rules'
 
@@ -25,10 +25,11 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
 }
 
 /** En-tête d'un écran ; `back` : l'écran s'ouvre par-dessus un autre. */
-export const Header = ({ title, subtitle, back }: { title: string; subtitle?: string; back?: string }) => (
+export const Header = ({ title, subtitle, back, children }: { title: string; subtitle?: string; back?: string; /** Boutons à icône, à droite du titre. */ children?: ReactNode }) => (
   <header className="head">
     {back !== undefined && <a className="square" href={back} aria-label="Retour"><Icon name="back" /></a>}
     <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    {children && <div className="tools">{children}</div>}
   </header>
 )
 
@@ -63,10 +64,10 @@ export const Stepper = ({ name, value, max, min = 1, onChange }: { name: string;
   </div>
 )
 
-/** Dessin de l'article, le même que sur le site vitrine. */
-export function ProductArt({ name, category }: { name: string; category: string }) {
+/** Photo de l'article, ou son dessin, comme sur le site vitrine. */
+export function ProductArt({ product: { name, category, image } }: { product: { name: string; category: string; image?: string | null } }) {
   const art = artFor(name, category)
-  return <span className="art" style={{ background: tintFor(art).bg }}><Drawing art={art} /></span>
+  return <span className="art" style={{ background: tintFor(art).bg }}><Picture image={image} art={art} /></span>
 }
 
 const PAGE = 60

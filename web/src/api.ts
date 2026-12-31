@@ -15,6 +15,8 @@ export interface Product {
   category: string
   description: string
   price: number
+  /** Fichier de la photo ; null : dessin. */
+  image?: string | null
   /** null : la boutique n'affiche pas la disponibilité. */
   available: boolean | null
 }

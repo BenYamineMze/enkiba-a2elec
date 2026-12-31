@@ -7,13 +7,14 @@ import {
 } from './catalog'
 import { formatPrice, initials, whatsappLink, whatsappNumber } from './format'
 import { Drawing } from './Drawing'
+import { Picture } from './Picture'
 import { Hero } from './Hero'
 import { Icon } from './Icon'
 
 const PAGE = 24
 
 const tintOf = (p: Product) => tintFor(artFor(p.name, p.category))
-const drawingOf = (p: Product) => <Drawing art={artFor(p.name, p.category)} />
+const drawingOf = (p: Product) => <Picture image={p.image} art={artFor(p.name, p.category)} />
 
 /** Liste gardée dans le navigateur, une par boutique. Le site marche aussi sans stockage. */
 function useList(slug: string): [List, (id: string, delta: number) => void] {

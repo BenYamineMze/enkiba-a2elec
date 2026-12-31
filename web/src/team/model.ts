@@ -10,6 +10,8 @@ export interface Product extends Row {
   quantity: number
   initial_stock: number
   low_stock_threshold: number
+  /** Nom du fichier de la photo ; absent des lignes reçues avant cette colonne. */
+  image?: string | null
 }
 
 export interface Client extends Row {

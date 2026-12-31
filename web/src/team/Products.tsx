@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatPrice } from '../format'
 import { addLine, needsConfirmation, discountRate, money, parsePrice, quantityOf, type CartLine } from './cart'
 import { formatCompact } from './figures'
+import { Icon } from './icons'
 import type { Product } from './model'
 import { filterProducts, levelOf, stockLabel, type StockTab } from './stock'
 import { Header, ProductArt, Search, Segmented, Sheet, Stepper, useMore } from './ui'
@@ -10,7 +11,7 @@ import { Header, ProductArt, Search, Segmented, Sheet, Stepper, useMore } from '
 export const ProductRow = ({ product: p, inCart, onOpen }: { product: Product; inCart: number; onOpen: () => void }) => (
   <li>
     <button type="button" onClick={onOpen}>
-      <ProductArt name={p.name} category={p.category} />
+      <ProductArt product={p} />
       <span className="label"><b>{p.name}</b><small className={levelOf(p)}>{stockLabel(p)}</small></span>
       <span className="end"><strong>{formatPrice(p.price)}</strong>{inCart > 0 && <span className="chip">× {inCart}</span>}</span>
     </button>
@@ -26,12 +27,11 @@ export function Products({ products, isAdmin, cart, onLabels, noCost = false }: 
   const value = products.reduce((sum, p) => sum + p.price * p.quantity, 0)
   return (
     <>
-      <Header title={noCost ? "Sans prix d'achat" : 'Produits'} back={noCost ? '#stats' : undefined} subtitle={`${products.length} article${products.length > 1 ? 's' : ''}${isAdmin ? ` · ${formatCompact(value, formatPrice)} KMF en stock` : ''}`} />
-      <div className="choices">
-        {isAdmin && <a href="#article/nouveau">Nouvel article</a>}
-        <a href="#inventaire">Inventaire</a>
-        <button type="button" disabled={list.length === 0} onClick={() => onLabels(list)}>Étiquettes</button>
-      </div>
+      <Header title={noCost ? "Sans prix d'achat" : 'Produits'} back={noCost ? '#stats' : undefined} subtitle={`${products.length} article${products.length > 1 ? 's' : ''}${isAdmin ? ` · ${formatCompact(value, formatPrice)} KMF en stock` : ''}`}>
+        <button className="square" type="button" aria-label="Étiquettes des codes QR" title="Étiquettes des codes QR" disabled={list.length === 0} onClick={() => onLabels(list)}><Icon name="qr" /></button>
+        <a className="square" href="#inventaire" aria-label="Inventaire" title="Inventaire"><Icon name="checklist" /></a>
+        {isAdmin && <a className="square add" href="#article/nouveau" aria-label="Nouvel article" title="Nouvel article"><Icon name="plus" size={24} /></a>}
+      </Header>
       <Search value={query} onChange={setQuery} label="Nom, catégorie ou code QR" />
       <Segmented label="Stock" value={tab} onChange={setTab} options={{ all: 'Tous', low: `Faible · ${count('low')}`, out: `Rupture · ${count('out')}` }} />
       {list.length === 0 && <p className="none">{products.length === 0 ? noCost ? "Tous les articles ont un prix d'achat." : 'Aucun article dans le catalogue.' : query ? 'Aucun article ne correspond à la recherche.' : tab === 'out' ? 'Aucun article en rupture.' : 'Aucun article en stock faible.'}</p>}
@@ -62,7 +62,7 @@ export function ItemSheet({ product: p, cart, onAdd, onClose }: { product: Produ
     <Sheet label={p.name} onClose={onClose}>
       {(close) => (
         <form className="item" onSubmit={(e) => { e.preventDefault(); add(close) }}>
-          <header><ProductArt name={p.name} category={p.category} /><div><h1>{p.name}</h1><p className={levelOf(p)}>{stockLabel(p)}{left < p.quantity && ` · ${p.quantity - left} au panier`}</p></div></header>
+          <header><ProductArt product={p} /><div><h1>{p.name}</h1><p className={levelOf(p)}>{stockLabel(p)}{left < p.quantity && ` · ${p.quantity - left} au panier`}</p></div></header>
           {p.description && <p className="about">{p.description}</p>}
           <p className="line"><span>Prix catalogue</span><b>{formatPrice(p.price)} KMF</b></p>
           {left > 0 && <>
