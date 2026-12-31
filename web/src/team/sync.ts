@@ -1,7 +1,7 @@
 import type { ShopDb } from './db'
 import { TABLES } from './db'
 import { HttpError, request, select } from './http'
-import type { People, Role, ShopInfo, TableName, Tables } from './model'
+import type { People, Person, Role, ShopInfo, TableName, Tables } from './model'
 import type { Send } from './outbox'
 
 // Envoi de ce qui a été écrit ici, puis réception des changements du serveur, table par table
@@ -98,7 +98,7 @@ export async function syncChat(db: ShopDb, shopId: string) {
 }
 
 export type SyncResult =
-  | { status: 'ok'; shop: ShopInfo; role: Role }
+  | { status: 'ok'; shop: ShopInfo; role: Role; me?: Person }
   /** Boutique suspendue ou supprimée, ou membre retiré : la session doit se fermer. */
   | { status: 'unavailable' }
 
@@ -117,5 +117,5 @@ export async function syncShop(db: ShopDb, userId: string, shopId: string): Prom
   for (const table of TABLES) await pullTable(db, shopId, table)
   await db.purgeChat(Date.now() - CHAT_DAYS * 24 * 3600_000)
   await db.setMeta('synced_at', new Date().toISOString())
-  return { status: 'ok', shop, role: member.role }
+  return { status: 'ok', shop, role: member.role, me: team[userId] }
 }

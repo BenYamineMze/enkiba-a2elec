@@ -12,6 +12,8 @@ export interface Session {
   shop: ShopInfo | null
   role: Role
   shopCount: number
+  /** Administrateur de la plateforme : voit « Toutes les boutiques ». */
+  superAdmin?: boolean
 }
 
 const KEY = 'enkiba.session'
@@ -28,7 +30,10 @@ export function getSession(): Session | null {
 export function setSession(next: Session | null) {
   cached = next
   if (next) localStorage.setItem(KEY, JSON.stringify(next))
-  else localStorage.removeItem(KEY)
+  else {
+    localStorage.removeItem(KEY)
+    localStorage.removeItem('enkiba.pin') // le code PIN part avec la session
+  }
   listeners.forEach((l) => l())
 }
 

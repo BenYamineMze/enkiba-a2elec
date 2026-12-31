@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { artFor } from '../art'
 import { tintFor } from '../catalog'
 import { Drawing } from '../Drawing'
 import { Icon } from './icons'
+import { messageOf } from './rules'
 
 /** Panneau qui monte du bas. `children` reçoit de quoi le fermer. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => ReactNode }) {
@@ -72,3 +73,103 @@ export function useMore<T>(list: T[], key: string): [T[], ReactNode] {
   const rest = list.length - n
   return [list.slice(0, n), rest > 0 && <button className="quiet" type="button" onClick={() => setShown({ key, n: n + PAGE })}>Afficher plus ({rest})</button>]
 }
+
+/** Une action à la fois ; `error` : message à montrer. `run` rend true si l'action a réussi. */
+export function useTask(initialError = '') {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(initialError)
+  const running = useRef(false)
+  const run = async (job: () => Promise<unknown>): Promise<boolean> => {
+    if (running.current) return false
+    running.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await job()
+      return true
+    } catch (e) {
+      setError(messageOf(e))
+      return false
+    } finally {
+      running.current = false
+      setBusy(false)
+    }
+  }
+  return { busy, error, run }
+}
+export type Task = ReturnType<typeof useTask>
+
+/** Données lues sur le serveur à l'ouverture de l'écran ; `reload` garde l'affichage pendant la relecture. */
+export function Remote<T>({ load, children }: { load: () => Promise<T>; children: (data: T, reload: () => Promise<void>) => ReactNode }) {
+  const [data, setData] = useState<{ value: T } | null>(null)
+  const [error, setError] = useState('')
+  // Seule la lecture de l'ouverture compte : `load` change à chaque affichage
+  const first = useRef(load)
+  const reload = useCallback(async () => {
+    setError('')
+    try { setData({ value: await first.current() }) } catch (e) { setError(messageOf(e)) }
+  }, [])
+  useEffect(() => { void reload() }, [reload])
+  if (data) return <>{error && <p className="error" role="alert">{error}</p>}{children(data.value, reload)}</>
+  if (!error) return <div className="empty" role="status"><span className="spin" /><p>Chargement…</p></div>
+  return <div className="empty"><p role="alert">{error}</p><button className="btn" type="button" onClick={() => void reload()}>Réessayer</button></div>
+}
+
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { label: string; value: string; onChange: (v: string) => void; hint?: string }
+export const Field = ({ label, hint, onChange, ...input }: FieldProps) => (
+  <label>{label}
+    <input {...input} onChange={(e) => onChange(e.target.value)} />
+    {hint && <small>{hint}</small>}
+  </label>
+)
+
+export function PasswordField({ label, hint, onChange, ...input }: FieldProps) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <label>{label}
+      <span className="secret">
+        <input {...input} type={visible ? 'text' : 'password'} autoCapitalize="none" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+        <button type="button" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? 'Masquer' : 'Afficher'}</button>
+      </span>
+      {hint && <small>{hint}</small>}
+    </label>
+  )
+}
+
+export const Switch = ({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (on: boolean) => void }) => (
+  <label className="switch">
+    <span className="label">{label}{hint && <small>{hint}</small>}</span>
+    <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+  </label>
+)
+
+/** Formulaire d'un écran de réglage : erreur au-dessus du bouton, une seule action à la fois. */
+export const Form = ({ task, action, onSubmit, children }: { task: Task; action: string; onSubmit: () => void; children: ReactNode }) => (
+  <form className="field" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit() }}>
+    {children}
+    {task.error && <p className="error" role="alert">{task.error}</p>}
+    <button className="btn" type="submit" disabled={task.busy}>{task.busy ? 'Un instant…' : action}</button>
+  </form>
+)
+
+export interface Question { title: string; text: string; action: string; danger?: boolean; job: () => Promise<unknown> }
+/** Demande de confirmation ; se ferme quand l'action a réussi. */
+export function Confirm({ question, onClose }: { question: Question; onClose: () => void }) {
+  const task = useTask()
+  return (
+    <Sheet label={question.title} onClose={onClose}>
+      {(close) => <>
+        <h1>{question.title}</h1>
+        <p>{question.text}</p>
+        {task.error && <p className="error" role="alert">{task.error}</p>}
+        <button className={question.danger ? 'btn danger' : 'btn'} type="button" disabled={task.busy} onClick={() => void task.run(question.job).then((done) => { if (done) close() })}>
+          {task.busy ? 'Un instant…' : question.action}
+        </button>
+        <button className="quiet" type="button" onClick={close}>Annuler</button>
+      </>}
+    </Sheet>
+  )
+}
+
+/** Quitte un formulaire enregistré sans le laisser dans l'historique du bouton retour. */
+export const leaveTo = (hash: string) => location.replace(`#${hash}`)

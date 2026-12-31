@@ -97,8 +97,9 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
           const result = await locked(() => syncShop(d, userId, shopId))
           if (db.current !== mine) return
           if (result.status === 'unavailable') { unavailable.current(); setSession(null); return }
-          // Coordonnées et rôle suivent le serveur (nommé admin, repassé vendeur)
-          patchSession({ shop: result.shop, role: result.role })
+          // Nom, coordonnées et rôle suivent le serveur (nommé admin, repassé vendeur)
+          const { shop, role, me } = result
+          patchSession({ shop, role, ...(me && { firstName: me.username, lastName: me.lastname }) })
           last.current = Date.now()
           setSync('synced')
         } catch (e) {
