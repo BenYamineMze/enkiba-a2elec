@@ -4,8 +4,8 @@ import { editQuote, type Entry } from './outbox'
 // Copie locale d'une boutique (IndexedDB). Une base par compte et par boutique :
 // les données de deux boutiques ne se mélangent jamais sur le même appareil.
 
-export const TABLES: TableName[] = ['products', 'clients', 'sales', 'sale_items', 'sale_returns', 'quotes', 'quote_items', 'chat_messages', 'product_costs', 'inventory_sessions', 'inventory_counts']
-const VERSION = 3
+export const TABLES: TableName[] = ['products', 'clients', 'sales', 'sale_items', 'sale_returns', 'quotes', 'quote_items', 'chat_messages', 'product_costs', 'sale_item_costs', 'inventory_sessions', 'inventory_counts']
+const VERSION = 4
 
 const wait = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   req.onsuccess = () => resolve(req.result)

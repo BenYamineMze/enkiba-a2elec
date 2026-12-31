@@ -26,9 +26,11 @@ export interface Cell { text: string; note?: string; noteColor?: string; strike?
 export interface Column { title: string; share: number; align?: 'left' | 'center' | 'right' }
 export type Block =
   | { type: 'table'; columns: Column[]; rows: Cell[][]; size: number }
-  | { type: 'totals'; lines: [string, string][]; label: string; amount: string; notes: string[] }
+  | { type: 'totals'; lines: [string, string][]; label: string; amount: string; euros?: number; notes: string[] }
   | { type: 'labels'; labels: { name: string; price: string; code: string }[] }
 export interface Report { kind: 'report'; title: string; file: string; date: string; shop: ShopInfo; info: string[]; blocks: Block[] }
+/** Fichier tout prêt (classeur, clôture) ; `load` le crée ou le télécharge. */
+export interface Ready { kind: 'file'; title: string; info: string; file: string; message: string; load: () => Promise<Blob> }
 
 /** « 31 décembre 2026, 14:32 » */
 export function moment(iso: string): string {
@@ -54,7 +56,7 @@ export const quotePaper = (quote: Quote, items: QuoteItem[], around: Around): Pa
   refunded: 0, validUntil: quote.valid_until, notes: quote.notes,
 })
 
-export const paperTitle = (p: Paper | Report) => (p.kind === 'report' ? p.title : `${p.kind === 'invoice' ? 'Facture' : 'Devis'} ${p.ref}`)
+export const paperTitle = (p: Paper | Report | Ready) => (p.kind === 'report' || p.kind === 'file' ? p.title : `${p.kind === 'invoice' ? 'Facture' : 'Devis'} ${p.ref}`)
 export const fileName = (p: Paper | Report) => `${p.kind === 'report' ? p.file : `${p.kind === 'invoice' ? 'Facture' : 'Devis'}_${p.ref}`}_${localDay(new Date(p.date))}.pdf`
 
 /** Message qui accompagne le PDF. */

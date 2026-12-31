@@ -23,11 +23,12 @@ const COLUMNS: Record<TableName, string> = {
   quote_items: 'quote_id,product_id,product_name,quantity,list_price,unit_price,total_price,archived_at',
   chat_messages: 'sender_id,body,created_at',
   product_costs: 'cost_price',
+  sale_item_costs: 'cost_price',
   inventory_sessions: 'status,created_by,created_at',
   inventory_counts: 'session_id,product_id,counted,expected,counted_by,counted_at',
 }
 /** Colonne qui sert d'identifiant, quand ce n'est pas `id`. */
-const keyOf = (table: TableName) => (table === 'product_costs' ? 'product_id' : 'id')
+const keyOf = (table: TableName) => ({ product_costs: 'product_id', sale_item_costs: 'sale_item_id' } as Partial<Record<TableName, string>>)[table] ?? 'id'
 /** Tables supprimées logiquement (les autres n'ont pas la colonne). */
 const SOFT_DELETED: TableName[] = ['products', 'clients', 'sales', 'quotes', 'chat_messages']
 
@@ -128,7 +129,7 @@ export async function syncShop(db: ShopDb, userId: string, shopId: string): Prom
   await pushPending(db)
   for (const table of TABLES) {
     // Prix d'achat : aucun ne reste sur l'appareil d'un vendeur, même s'il a été admin
-    if (table === 'product_costs' && member.role !== 'admin') await db.clearTable(table)
+    if ((table === 'product_costs' || table === 'sale_item_costs') && member.role !== 'admin') await db.clearTable(table)
     else await pullTable(db, shopId, table)
   }
   await db.purgeChat(Date.now() - CHAT_DAYS * 24 * 3600_000)

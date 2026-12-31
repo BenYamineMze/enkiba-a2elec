@@ -67,6 +67,9 @@ export interface ChatMessage extends Row { sender_id: string; body: string; crea
 /** Prix d'achat ; `id` est celui de l'article. Réservé aux admins. */
 export interface ProductCost extends Row { cost_price: number }
 
+/** Prix d'achat figé à la vente ; `id` est celui de la ligne vendue. Réservé aux admins. */
+export interface SaleItemCost extends Row { cost_price: number }
+
 export interface InventorySession extends Row { status: 'open' | 'validated' | 'cancelled'; created_by: string; created_at: string }
 export interface InventoryCount extends Row {
   session_id: string
@@ -88,6 +91,7 @@ export interface Tables {
   quote_items: QuoteItem
   chat_messages: ChatMessage
   product_costs: ProductCost
+  sale_item_costs: SaleItemCost
   inventory_sessions: InventorySession
   inventory_counts: InventoryCount
 }

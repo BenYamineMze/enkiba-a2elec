@@ -7,10 +7,12 @@ import { BottomBar, type Tab } from './BottomBar'
 import { itemCount, type CartLine } from './cart'
 import { Chat } from './Chat'
 import { nameOf } from './days'
-import { invoicePaper, quotePaper, type Paper, type Report } from './documents'
+import { invoicePaper, quotePaper, type Paper, type Ready, type Report } from './documents'
 import { shortRef } from './figures'
 import { History, SaleDetail } from './History'
 import { Home } from './Home'
+import { ClosingScreen } from './ClosingScreen'
+import { Stats } from './StatsScreen'
 import { labelsReport } from './inventory'
 import { Inventory } from './InventoryScreen'
 import { Login } from './Login'
@@ -62,14 +64,15 @@ const SETTINGS = {
   profil: 'all', 'mot-de-passe': 'all', pin: 'all', boutique: 'admin', vitrine: 'admin', equipe: 'admin', boutiques: 'super',
 } as const
 type Setting = keyof typeof SETTINGS
-type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | 'devis' | 'produit' | 'article' | 'inventaire' | Setting; id?: string }
-const VIEWS = ['produits', 'vendre', 'historique', 'devis', 'stats', 'discussion', 'inventaire'] as const
+type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | 'devis' | 'produit' | 'article' | 'inventaire' | 'cloture' | Setting; id?: string }
+const VIEWS = ['produits', 'vendre', 'historique', 'devis', 'stats', 'discussion', 'inventaire', 'cloture'] as const
 const isSetting = (name: string | undefined): name is Setting => name !== undefined && Object.hasOwn(SETTINGS, name)
 
 /** L'écran est dans l'adresse (#produits, #vente/<id>) : le bouton retour du téléphone fonctionne. */
 function viewOf(hash: string): View {
   const [name, id] = hash.replace('#', '').split('/')
   if ((name === 'vente' || name === 'devis' || name === 'produit' || name === 'article') && id) return { name, id }
+  if (name === 'produits' && id === 'sans-prix') return { name, id }
   if (isSetting(name)) return { name, id }
   return { name: VIEWS.find((v) => v === name) ?? 'accueil' }
 }
@@ -81,7 +84,7 @@ function useView({ role, superAdmin }: Session): View {
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
-  const needs = isSetting(view.name) ? SETTINGS[view.name] : view.name === 'stats' || view.name === 'article' ? 'admin' : 'all'
+  const needs = isSetting(view.name) ? SETTINGS[view.name] : view.name === 'stats' || view.name === 'article' || view.name === 'cloture' || (view.name === 'produits' && view.id) ? 'admin' : 'all'
   // Le serveur refuserait de toute façon : l'écran ne s'ouvre pas
   return (needs === 'admin' && role !== 'admin') || (needs === 'super' && !superAdmin) ? { name: 'accueil' } : view
 }
@@ -95,7 +98,7 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
   const [cart, setCart] = useState<CartLine[]>([])
   const [item, setItem] = useState<string | null>(null)
   const [toast, setToast] = useState('')
-  const [paper, setPaper] = useState<Paper | Report | null>(null)
+  const [paper, setPaper] = useState<Paper | Report | Ready | null>(null)
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(''), 4000)
@@ -197,19 +200,11 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
   }
   const screen = () => {
     if (isSetting(view.name)) return settings(view.name, view.id)
-    if (view.name === 'accueil' || view.name === 'stats' || !shop.ready || !data) {
-      return view.name === 'stats'
-        ? (
-          <div className="empty">
-            <h1>Statistiques</h1>
-            <p>Cet écran arrive dans une prochaine étape. En attendant, utilisez l'app Android.</p>
-            <a className="btn" href="#">Retour à l'accueil</a>
-          </div>
-        )
-        : <Home session={session} shop={shop} pwa={pwa} onMenu={() => setMenu(true)} />
-    }
+    if (view.name === 'accueil' || !shop.ready || !data) return <Home session={session} shop={shop} pwa={pwa} onMenu={() => setMenu(true)} />
     switch (view.name) {
-      case 'produits': return <Products products={data.products} isAdmin={isAdmin} cart={cart} onLabels={(list) => setPaper(labelsReport(list, session.shop!))} />
+      case 'stats': return <Stats data={data} shop={session.shop!} people={shop.people} onFile={setPaper} />
+      case 'cloture': return <ClosingScreen shop={shop} data={data} info={session.shop!} onToast={setToast} onFile={setPaper} />
+      case 'produits': return <Products key={view.id ?? ''} noCost={!!view.id} products={view.id ? data.products.filter((p) => !data.product_costs.some((c) => c.id === p.id)) : data.products} isAdmin={isAdmin} cart={cart} onLabels={(list) => setPaper(labelsReport(list, session.shop!))} />
       case 'produit': return (
         <ArticleDetail
           key={view.id} id={view.id!} data={data} isAdmin={isAdmin} cart={cart} onSell={(p) => setItem(p.id)} onStock={moveStock} onDelete={removeArticle}
@@ -251,7 +246,7 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
         {screen()}
       </main>
       {(tab || (!shop.ready && !isSetting(view.name))) && <BottomBar tab={tab ?? 'accueil'} isAdmin={isAdmin} cartCount={itemCount(cart)} />}
-      <p className={`toast${toast ? ' on' : ''}${isSetting(view.name) || view.id || view.name === 'inventaire' ? ' down' : ''}`} role="status">{toast}</p>
+      <p className={`toast${toast ? ' on' : ''}${isSetting(view.name) || view.id || view.name === 'inventaire' || view.name === 'cloture' ? ' down' : ''}`} role="status">{toast}</p>
       {opened && <ItemSheet key={opened.id} product={opened} cart={cart} onAdd={(lines, p) => { setCart(lines); setToast(`${p.name} ajouté au panier`) }} onClose={() => setItem(null)} />}
       {paper && <ShareSheet paper={paper} onClose={() => setPaper(null)} />}
       {menu && <Menu session={session} shop={shop} pwa={pwa} onClose={() => setMenu(false)} />}

@@ -12,10 +12,10 @@ const TIMEOUT_MS = 30_000
 async function send(path: string, init: RequestInit, token: string | null): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('apikey', supabase.key)
-  if (init.body) headers.set('Content-Type', 'application/json')
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
   try {
-    return await fetch(`${supabase.url}/${path}`, { ...init, headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    return await fetch(`${supabase.url}/${path}`, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS) })
   } catch {
     throw new NetworkError('réseau indisponible')
   }
@@ -49,8 +49,7 @@ async function refresh(rejected: string): Promise<string | null> {
   return navigator.locks ? navigator.locks.request('enkiba-refresh', run) : run()
 }
 
-/** Appel à la base avec la session en cours, ou avec `tokens` pendant la connexion. */
-export async function request<T>(path: string, init: RequestInit = {}, tokens?: Tokens): Promise<T> {
+async function call(path: string, init: RequestInit, tokens?: Tokens): Promise<Response> {
   const token = tokens?.access ?? getSession()?.tokens.access
   if (!token) throw new HttpError(401, 'aucune session')
   let res = await send(path, init, token)
@@ -59,9 +58,21 @@ export async function request<T>(path: string, init: RequestInit = {}, tokens?: 
     if (fresh) res = await send(path, init, fresh)
   }
   if (!res.ok) throw new HttpError(res.status, await res.text())
+  return res
+}
+
+/** Appel à la base avec la session en cours, ou avec `tokens` pendant la connexion. */
+export async function request<T>(path: string, init: RequestInit = {}, tokens?: Tokens): Promise<T> {
+  const res = await call(path, init, tokens)
   const text = await res.text()
   return (text ? JSON.parse(text) : null) as T
 }
+
+/** Fichiers rangés sur le serveur : plus lourds, donc plus de temps que les autres appels. */
+const FILE_TIMEOUT_MS = 120_000
+export const upload = (path: string, file: Blob) =>
+  request<unknown>(`storage/v1/object/${path}`, { method: 'POST', body: file, headers: { 'Content-Type': file.type }, signal: AbortSignal.timeout(FILE_TIMEOUT_MS) })
+export const download = async (path: string) => (await call(`storage/v1/object/${path}`, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) })).blob()
 
 export const select = <T>(table: string, params: Record<string, string>, tokens?: Tokens) =>
   request<T[]>(`rest/v1/${table}?${new URLSearchParams(params)}`, {}, tokens)

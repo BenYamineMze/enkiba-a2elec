@@ -1,5 +1,5 @@
 import { cartTotal, lineTotal, money, type CartLine } from './cart'
-import type { ChatMessage, Client, InventoryCount, InventorySession, Product, ProductCost, Quote, QuoteItem, Sale, SaleItem, SaleReturn, TableName, Tables } from './model'
+import type { ChatMessage, Client, InventoryCount, InventorySession, Product, ProductCost, Quote, QuoteItem, Sale, SaleItem, SaleItemCost, SaleReturn, TableName, Tables } from './model'
 import { defaultValidity, quoteRef } from './quotes'
 
 // File d'envoi : tout ce qui est écrit sur l'appareil y entre d'abord, avec ou sans réseau.
@@ -177,7 +177,7 @@ export const retractEntry = (id: string, date = new Date()): Entry => ({
 export interface ShopTables {
   products: Product[]; clients: Client[]; sales: Sale[]; sale_items: SaleItem[]; sale_returns: SaleReturn[]; chat_messages: ChatMessage[]
   quotes: Quote[]; quote_items: QuoteItem[]
-  product_costs: ProductCost[]; inventory_sessions: InventorySession[]; inventory_counts: InventoryCount[]
+  product_costs: ProductCost[]; sale_item_costs: SaleItemCost[]; inventory_sessions: InventorySession[]; inventory_counts: InventoryCount[]
 }
 
 /** Ce que l'écran montre : la copie du serveur, plus ce qui attend d'être envoyé. */

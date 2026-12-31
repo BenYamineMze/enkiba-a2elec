@@ -13,7 +13,7 @@ const p = (id: string, change: Partial<Product> = {}): Product =>
   ({ id, updated_at: 'x', name: id, category: 'Câbles', description: null, qr_code: `PROD-${id}`, price: 1000, quantity: 10, initial_stock: 10, low_stock_threshold: 5, ...change })
 const tables: ShopTables = {
   products: [p('a'), p('b', { price: 500, quantity: 3 })], clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [],
-  product_costs: [], inventory_sessions: [], inventory_counts: [],
+  product_costs: [], sale_item_costs: [], inventory_sessions: [], inventory_counts: [],
 }
 const form = { ...emptyForm('Outils'), name: ' Pince ', price: '2 500', cost: '1500,5', quantity: '7' }
 const paths = (e: Entry) => e.send.map((s) => `${s.method} ${s.path.split('?')[0]}`)

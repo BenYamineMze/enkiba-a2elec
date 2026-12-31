@@ -237,7 +237,7 @@ function renderReport(r: Report): ArrayBuffer {
   page.header(r.shop, r.title, r.info)
   for (const b of r.blocks) {
     if (b.type === 'table') page.table(b.columns, b.rows, b.size)
-    else if (b.type === 'totals') page.totals(b.lines, b.label, b.amount, null, b.notes)
+    else if (b.type === 'totals') page.totals(b.lines, b.label, b.amount, b.euros === undefined ? null : eur(b.euros), b.notes)
     else page.labels(b.labels)
   }
   page.footers(r.shop)
