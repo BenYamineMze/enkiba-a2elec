@@ -20,6 +20,22 @@ export interface Paper {
   validUntil: string | null
   notes: string | null
 }
+
+/** Rapport interne (inventaire, étiquettes…), fait de blocs mis bout à bout. */
+export interface Cell { text: string; note?: string; noteColor?: string; strike?: string }
+export interface Column { title: string; share: number; align?: 'left' | 'center' | 'right' }
+export type Block =
+  | { type: 'table'; columns: Column[]; rows: Cell[][]; size: number }
+  | { type: 'totals'; lines: [string, string][]; label: string; amount: string; notes: string[] }
+  | { type: 'labels'; labels: { name: string; price: string; code: string }[] }
+export interface Report { kind: 'report'; title: string; file: string; date: string; shop: ShopInfo; info: string[]; blocks: Block[] }
+
+/** « 31 décembre 2026, 14:32 » */
+export function moment(iso: string): string {
+  const d = new Date(iso)
+  return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+}
+
 type Around = Pick<Paper, 'shop' | 'client' | 'seller'>
 
 const linesOf = (items: (SaleItem | QuoteItem)[], returns: SaleReturn[]): PaperLine[] => items.map((i) => ({
@@ -38,8 +54,8 @@ export const quotePaper = (quote: Quote, items: QuoteItem[], around: Around): Pa
   refunded: 0, validUntil: quote.valid_until, notes: quote.notes,
 })
 
-export const paperTitle = (p: Paper) => `${p.kind === 'invoice' ? 'Facture' : 'Devis'} ${p.ref}`
-export const fileName = (p: Paper) => `${p.kind === 'invoice' ? 'Facture' : 'Devis'}_${p.ref}_${localDay(new Date(p.date))}.pdf`
+export const paperTitle = (p: Paper | Report) => (p.kind === 'report' ? p.title : `${p.kind === 'invoice' ? 'Facture' : 'Devis'} ${p.ref}`)
+export const fileName = (p: Paper | Report) => `${p.kind === 'report' ? p.file : `${p.kind === 'invoice' ? 'Facture' : 'Devis'}_${p.ref}`}_${localDay(new Date(p.date))}.pdf`
 
 /** Message qui accompagne le PDF. */
 export function paperMessage(p: Paper): string {

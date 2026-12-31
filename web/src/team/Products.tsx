@@ -17,7 +17,7 @@ export const ProductRow = ({ product: p, inCart, onOpen }: { product: Product; i
   </li>
 )
 
-export function Products({ products, isAdmin, cart, onOpen }: { products: Product[]; isAdmin: boolean; cart: CartLine[]; onOpen: (p: Product) => void }) {
+export function Products({ products, isAdmin, cart, onLabels }: { products: Product[]; isAdmin: boolean; cart: CartLine[]; onLabels: (list: Product[]) => void }) {
   const [tab, setTab] = useState<StockTab>('all')
   const [query, setQuery] = useState('')
   const list = filterProducts(products, tab, null, query)
@@ -27,10 +27,15 @@ export function Products({ products, isAdmin, cart, onOpen }: { products: Produc
   return (
     <>
       <Header title="Produits" subtitle={`${products.length} article${products.length > 1 ? 's' : ''}${isAdmin ? ` · ${formatCompact(value, formatPrice)} KMF en stock` : ''}`} />
+      <div className="choices">
+        {isAdmin && <a href="#article/nouveau">Nouvel article</a>}
+        <a href="#inventaire">Inventaire</a>
+        <button type="button" disabled={list.length === 0} onClick={() => onLabels(list)}>Étiquettes</button>
+      </div>
       <Search value={query} onChange={setQuery} label="Nom, catégorie ou code QR" />
       <Segmented label="Stock" value={tab} onChange={setTab} options={{ all: 'Tous', low: `Faible · ${count('low')}`, out: `Rupture · ${count('out')}` }} />
       {list.length === 0 && <p className="none">{products.length === 0 ? 'Aucun article dans le catalogue.' : query ? 'Aucun article ne correspond à la recherche.' : tab === 'out' ? 'Aucun article en rupture.' : 'Aucun article en stock faible.'}</p>}
-      <ul className="rows">{shown.map((p) => <ProductRow key={p.id} product={p} inCart={quantityOf(cart, p.id)} onOpen={() => onOpen(p)} />)}</ul>
+      <ul className="rows">{shown.map((p) => <ProductRow key={p.id} product={p} inCart={quantityOf(cart, p.id)} onOpen={() => { location.hash = `produit/${p.id}` }} />)}</ul>
       {more}
     </>
   )

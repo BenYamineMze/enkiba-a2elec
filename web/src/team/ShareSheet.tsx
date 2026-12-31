@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { whatsappLink, whatsappNumber } from '../format'
-import { fileName, paperMessage, paperTitle, type Paper } from './documents'
+import { fileName, paperMessage, paperTitle, type Paper, type Report } from './documents'
 import { Icon } from './icons'
 import { clientName } from './quotes'
 import { Sheet } from './ui'
@@ -14,14 +14,15 @@ function save(file: File) {
 }
 
 /**
- * Facture ou devis en PDF, prêt à partager. Le fichier est créé dès l'ouverture : le téléphone
+ * Facture, devis ou rapport en PDF, prêt à partager. Le fichier est créé dès l'ouverture : le téléphone
  * n'autorise le partage que juste après un appui, pas après un calcul.
  */
-export function ShareSheet({ paper, onClose }: { paper: Paper; onClose: () => void }) {
+export function ShareSheet({ paper, onClose }: { paper: Paper | Report; onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
-  const message = paperMessage(paper)
+  const report = paper.kind === 'report'
   const title = paperTitle(paper)
+  const message = report ? `${title} · ${paper.shop.name}` : paperMessage(paper)
   const build = useCallback(async () => {
     setError('')
     try {
@@ -39,7 +40,8 @@ export function ShareSheet({ paper, onClose }: { paper: Paper; onClose: () => vo
       if ((e as Error).name !== 'AbortError') setError("Le partage n'a pas abouti. Enregistrez le PDF, puis joignez-le dans WhatsApp.")
     }
   }
-  const phone = paper.client?.phone ?? ''
+  const client = report ? null : paper.client
+  const phone = client?.phone ?? ''
   const known = whatsappNumber(phone) !== null
   return (
     <Sheet label={title} onClose={onClose}>
@@ -48,7 +50,7 @@ export function ShareSheet({ paper, onClose }: { paper: Paper; onClose: () => vo
           <h1>{title}</h1>
           <div className="entry">
             <span className="badge mint"><Icon name="receipt" /></span>
-            <span className="label"><b>{clientName(paper.client) || 'Sans client'}</b><small className="url">{file ? `${file.name} · ${Math.ceil(file.size / 1024)} Ko` : error ? 'PDF indisponible' : 'Création du PDF…'}</small></span>
+            <span className="label"><b>{report ? paper.info.at(paper.blocks[0]?.type === 'labels' ? 0 : -1) : clientName(client) || 'Sans client'}</b><small className="url">{file ? `${file.name} · ${Math.ceil(file.size / 1024)} Ko` : error ? 'PDF indisponible' : 'Création du PDF…'}</small></span>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
           {!file && error
@@ -59,10 +61,12 @@ export function ShareSheet({ paper, onClose }: { paper: Paper; onClose: () => vo
                 <button className="quiet" type="button" onClick={() => save(file!)}>Enregistrer le PDF</button>
               </>
               : <button className="btn" type="button" disabled={!file} onClick={() => save(file!)}>Télécharger le PDF</button>}
-          <a className="quiet center" href={whatsappLink(phone, message)} target="_blank" rel="noreferrer">
-            {known ? `Écrire à ${clientName(paper.client) || 'ce client'} sur WhatsApp` : 'Écrire sur WhatsApp'}
-          </a>
-          <p>{canShare ? 'Partager : choisissez WhatsApp, puis le contact.' : 'Téléchargez le PDF, puis joignez-le dans WhatsApp.'}{' «\u00a0Écrire\u00a0» envoie le message seul, sans le PDF.'}</p>
+          {!report && <>
+            <a className="quiet center" href={whatsappLink(phone, message)} target="_blank" rel="noreferrer">
+              {known ? `Écrire à ${clientName(client) || 'ce client'} sur WhatsApp` : 'Écrire sur WhatsApp'}
+            </a>
+            <p>{canShare ? 'Partager : choisissez WhatsApp, puis le contact.' : 'Téléchargez le PDF, puis joignez-le dans WhatsApp.'}{' «\u00a0Écrire\u00a0» envoie le message seul, sans le PDF.'}</p>
+          </>}
         </div>
       )}
     </Sheet>

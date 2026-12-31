@@ -35,6 +35,19 @@ export const saveStorefront = (shopId: string, form: { online: boolean; title: s
     storefront_online: form.online, storefront_title: form.title.trim(), opening_hours: form.hours.trim(), storefront_show_stock: form.showStock,
   })
 
+/** Article sur le site ; null si la boutique n'est pas en ligne. */
+export async function loadVisibility(productId: string): Promise<boolean | null> {
+  const row = only(await select<{ storefront_visible: boolean; shops: { storefront_online: boolean } | null }>('products', { id: `eq.${productId}`, select: 'storefront_visible,shops(storefront_online)' }))
+  return row.shops?.storefront_online ? row.storefront_visible : null
+}
+export const setVisibility = (productId: string, visible: boolean) =>
+  patchRow('products', { id: `eq.${productId}`, select: 'id' }, { storefront_visible: visible })
+
+// --- Inventaire (la validation corrige le stock sur le serveur)
+
+export const validateInventory = (sessionId: string) => rpc<number>('validate_inventory', { p_session: sessionId })
+export const cancelInventory = (sessionId: string) => rpc('cancel_inventory', { p_session: sessionId })
+
 // --- Équipe
 
 export interface Member { id: string; firstName: string; lastName: string; phone: string; email: string; role: Role; active: boolean }

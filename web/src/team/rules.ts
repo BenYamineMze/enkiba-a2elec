@@ -73,6 +73,7 @@ const KNOWN: Record<string, string> = {
   shop_suspended: 'Cette boutique est suspendue',
   shop_failed: "La boutique n'a pas pu être créée",
   invalid_input: 'Informations invalides',
+  'Inventaire clos ou introuvable': 'Cet inventaire a déjà été clos sur un autre appareil',
 }
 
 /** Erreurs de la base et des fonctions (équipe, boutiques). */

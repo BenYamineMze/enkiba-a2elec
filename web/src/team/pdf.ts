@@ -1,13 +1,15 @@
 import { jsPDF } from 'jspdf'
 import { formatPrice, initials } from '../format'
-import { wrap, type Paper } from './documents'
+import { moment, wrap, type Cell, type Column, type Paper, type Report } from './documents'
 // Plus Jakarta Sans de l'app Android, réduite aux caractères latins (pyftsubset), dans le code : le PDF se crée sans réseau
 import bold from './fonts/bold.ttf?inline'
 import medium from './fonts/medium.ttf?inline'
 import regular from './fonts/regular.ttf?inline'
+import type { ShopInfo } from './model'
+import { qrBars } from './qr'
 import { clientName, shortDate } from './quotes'
 
-// Mise en page A4 des factures et devis : la même que pdf/EnkibaPdf.kt dans l'app Android.
+// Mise en page A4 des factures, devis et rapports : la même que pdf/EnkibaPdf.kt dans l'app Android.
 
 const C = {
   green: '#34C98B', greenText: '#0E7A4F', onGreen: '#0B3B27', pastel: '#DDF5EA', card: '#F4F8F6', zebra: '#FAFCFB', rule: '#E3ECE8',
@@ -25,10 +27,6 @@ const KMF_TO_EUR = 0.00203
 const kmf = (n: number) => `${formatPrice(n)} KMF`
 /** Conversion indicative, à taux fixe. */
 const eur = (n: number) => `≈ ${(n * KMF_TO_EUR).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '\u00a0')} €`
-const moment = (iso: string) => {
-  const d = new Date(iso)
-  return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
-}
 const filled = (...parts: (string | null | undefined)[]) => parts.flatMap((p) => p?.trim() || [])
 
 class Page {
@@ -67,7 +65,7 @@ class Page {
   }
 
   /** Pastille aux initiales, nom et coordonnées à gauche ; titre et références à droite ; filet vert. */
-  header({ shop }: Paper, title: string, right: string[]) {
+  header(shop: ShopInfo, title: string, right: string[]) {
     const top = this.y
     const small: Ink = { size: 8.5, color: C.muted }
     this.rect(M, top, 44, 44, C.pastel, 11)
@@ -105,37 +103,38 @@ class Page {
   }
 
   /** Lignes alternées ; les titres reviennent en haut de chaque page. */
-  table(lines: Paper['lines']) {
-    const pad = 8, size = 9, step = size + 3
-    const first = INNER * 0.52
-    const columns: [string, number, Align][] = [
-      ['Article', M + pad, 'left'], ['Qté', M + first + INNER * 0.05, 'center'], ['Prix unitaire', M + INNER * 0.81 - pad, 'right'], ['Total', W - M - pad, 'right'],
-    ]
+  table(columns: Column[], rows: Cell[][], size: number) {
+    const pad = 8, step = size + 3, unit = INNER / columns.reduce((sum, c) => sum + c.share, 0)
+    let edge = M
+    const cols = columns.map((c) => {
+      const left = edge, width = c.share * unit, align = c.align ?? 'left'
+      edge += width
+      return { ...c, align, width: width - 2 * pad, x: align === 'left' ? left + pad : align === 'right' ? left + width - pad : left + width / 2 }
+    })
     const titles = () => {
       this.rect(M, this.y, INNER, 20, C.pastel, 7)
-      for (const [t, x, align] of columns) this.text(t, x, this.y + 13.5, { size: 8.5, color: C.onGreen, weight: 'medium', align })
+      for (const { title, x, align } of cols) this.text(title, x, this.y + 13.5, { size: 8.5, color: C.onGreen, weight: 'medium', align })
       this.y += 24
     }
+    this.ensure(60)
     titles()
     this.onBreak = () => { this.y += 4; titles() }
-    lines.forEach((l, i) => {
-      const deal = l.unit !== l.list
-      const names = this.wrap(l.name, first - 2 * pad, { size }, 3)
-      const h = 13 + Math.max(names.length + (l.returned > 0 ? 1 : 0), deal ? 2 : 1) * step
+    rows.forEach((row, i) => {
+      const texts = row.map((cell, c) => this.wrap(cell.text, cols[c]!.width, { size }, 3))
+      const h = 13 + Math.max(...row.map((cell, c) => texts[c]!.length + (cell.note || cell.strike ? 1 : 0))) * step
       this.ensure(h)
       if (i % 2 === 1) this.rect(M, this.y - 2, INNER, h, C.zebra)
-      let y = this.y + step
-      for (const n of names) { this.text(n, M + pad, y, { size }); y += step }
-      if (l.returned > 0) this.text(`${l.returned} retourné${l.returned > 1 ? 's' : ''}`, M + pad, y, { size: 7.5, color: C.orange })
-      const base = this.y + step
-      const cells = [String(l.quantity), formatPrice(l.unit), formatPrice(l.total)]
-      cells.forEach((t, c) => this.text(t, columns[c + 1]![1], base, { size, align: columns[c + 1]![2] }))
-      if (deal) {
-        const ink: Ink = { size: 7.5, color: C.strike, align: 'right' }
-        const x = columns[2]![1], t = formatPrice(l.list)
-        this.text(t, x, base + step, ink)
-        this.line(x - this.measure(t, ink), base + step - 2.6, x, C.strike)
-      }
+      row.forEach((cell, c) => {
+        const { x, align } = cols[c]!
+        let y = this.y + step
+        for (const t of texts[c]!) { this.text(t, x, y, { size, align }); y += step }
+        if (cell.note) this.text(this.wrap(cell.note, cols[c]!.width, { size: 7.5 }, 1)[0]!, x, y, { size: 7.5, color: cell.noteColor ?? C.muted, align })
+        if (cell.strike) {
+          const ink: Ink = { size: 7.5, color: C.strike, align }
+          this.text(cell.strike, x, y, ink)
+          this.line(x - this.measure(cell.strike, ink), y - 2.6, x, C.strike)
+        }
+      })
       this.y += h
       this.line(M, this.y - 2, W - M)
     })
@@ -143,8 +142,28 @@ class Page {
     this.y += 8
   }
 
+  /** Étiquettes à découper : code QR, nom, prix et code en clair. */
+  labels(labels: { name: string; price: string; code: string }[]) {
+    const gap = 10, w = (INNER - 2 * gap) / 3, h = 178, qr = 104
+    labels.forEach((l, i) => {
+      if (i % 3 === 0) this.ensure(h + gap)
+      const x = M + (i % 3) * (w + gap), top = this.y, middle = x + w / 2
+      this.doc.setDrawColor(C.rule).setLineWidth(0.8).roundedRect(x, top, w, h, 9, 9, 'S')
+      const { size, bars } = qrBars(l.code)
+      // Marge blanche de deux cases en plus de celle de l'étiquette
+      const k = qr / (size + 4), left = middle - (size * k) / 2, up = top + 8 + 2 * k
+      this.doc.setFillColor('#000000')
+      for (const b of bars) this.doc.rect(left + b.x * k, up + b.y * k, b.w * k, k + 0.05, 'F')
+      const name: Ink = { size: 9, weight: 'medium', align: 'center' }
+      this.wrap(l.name, w - 16, name, 2).forEach((t, n) => this.text(t, middle, top + qr + 24 + n * 11, name))
+      this.text(l.price, middle, top + h - 22, { size: 10, color: C.greenText, weight: 'bold', align: 'center' })
+      this.text(this.wrap(l.code, w - 16, { size: 7 }, 1)[0]!, middle, top + h - 9, { size: 7, color: C.faint, align: 'center' })
+      if (i % 3 === 2 || i === labels.length - 1) this.y = top + h + gap
+    })
+  }
+
   /** Montants et encadré vert à droite, texte libre à gauche. */
-  totals(lines: [string, string][], label: string, amount: number, notes: string[]) {
+  totals(lines: [string, string][], label: string, amount: string, euros: string | null, notes: string[]) {
     const left = W - M - 220
     const small: Ink = { size: 8.5, color: C.muted }
     const free = notes.flatMap((n) => this.wrap(n, left - M - 16, small))
@@ -159,9 +178,9 @@ class Page {
     y += 7
     this.rect(left, y, 220, 28, C.green, 9)
     this.text(label, left + 11, y + 18, { size: 10, color: C.onGreen, weight: 'bold' })
-    this.text(kmf(amount), W - M - 11, y + 19, { size: 13, color: C.onGreen, weight: 'bold', align: 'right' })
+    this.text(amount, W - M - 11, y + 19, { size: 13, color: C.onGreen, weight: 'bold', align: 'right' })
     y += 40
-    this.text(eur(amount), W - M, y, { ...small, align: 'right' })
+    if (euros) this.text(euros, W - M, y, { ...small, align: 'right' })
     free.forEach((n, i) => this.text(n, M, top + 13 + i * 11, small))
     this.y = Math.max(y, top + 13 + free.length * 11) + 14
   }
@@ -178,7 +197,7 @@ class Page {
   }
 
   /** Coordonnées à gauche, « Page x / n · Édité avec Enkiba » à droite, sur chaque page. */
-  footers({ shop }: Paper) {
+  footers(shop: ShopInfo) {
     const ink: Ink = { size: 8, color: C.faint }
     const signature = 'Édité avec Enkiba'
     const contact = this.wrap(filled(shop.name, shop.address, shop.phone, shop.email).join(' • '), INNER - 200, ink, 1)[0]!
@@ -206,14 +225,37 @@ class Page {
   }
 }
 
-export function renderPaper(p: Paper): ArrayBuffer {
+function start(title: string, author: string): Page {
   const doc = new jsPDF({ unit: 'pt', format: [W, H], compress: true, putOnlyUsedFonts: true })
-  const page = new Page(doc)
+  doc.setProperties({ title, author, creator: 'Enkiba' })
+  doc.setLanguage('fr')
+  return new Page(doc)
+}
+
+function renderReport(r: Report): ArrayBuffer {
+  const page = start(r.title, r.shop.name)
+  page.header(r.shop, r.title, r.info)
+  for (const b of r.blocks) {
+    if (b.type === 'table') page.table(b.columns, b.rows, b.size)
+    else if (b.type === 'totals') page.totals(b.lines, b.label, b.amount, null, b.notes)
+    else page.labels(b.labels)
+  }
+  page.footers(r.shop)
+  return page.doc.output('arraybuffer')
+}
+
+const LINES: Column[] = [{ title: 'Article', share: 52 }, { title: 'Qté', share: 10, align: 'center' }, { title: 'Prix unitaire', share: 19, align: 'right' }, { title: 'Total', share: 19, align: 'right' }]
+const cellsOf = (l: Paper['lines'][number]): Cell[] => [
+  { text: l.name, ...(l.returned > 0 && { note: `${l.returned} retourné${l.returned > 1 ? 's' : ''}`, noteColor: C.orange }) },
+  { text: String(l.quantity) }, { text: formatPrice(l.unit), ...(l.unit !== l.list && { strike: formatPrice(l.list) }) }, { text: formatPrice(l.total) },
+]
+
+export function renderPaper(p: Paper | Report): ArrayBuffer {
+  if (p.kind === 'report') return renderReport(p)
   const invoice = p.kind === 'invoice'
   const title = invoice ? 'Facture' : 'Devis'
-  doc.setProperties({ title: `${title} ${p.ref}`, author: p.shop.name, creator: 'Enkiba' })
-  doc.setLanguage('fr')
-  page.header(p, title, [`N° ${p.ref}`, moment(p.date), ...(p.validUntil ? [`Valable jusqu'au ${shortDate(p.validUntil)}`] : [])])
+  const page = start(`${title} ${p.ref}`, p.shop.name)
+  page.header(p.shop, title, [`N° ${p.ref}`, moment(p.date), ...(p.validUntil ? [`Valable jusqu'au ${shortDate(p.validUntil)}`] : [])])
   const { client } = p
   page.cards(
     invoice ? 'Facturé à' : 'Devis pour',
@@ -223,16 +265,16 @@ export function renderPaper(p: Paper): ArrayBuffer {
       ['Boutique', p.shop.name],
     ],
   )
-  page.table(p.lines)
+  page.table(LINES, p.lines.map(cellsOf), 9)
   const struck = p.lines.some((l) => l.unit !== l.list) ? ['Prix barré : prix catalogue avant remise.'] : []
   if (invoice) {
     page.totals([['Sous-total', kmf(p.total)], ...(p.refunded > 0 ? [['Remboursé (retours)', `− ${kmf(p.refunded)}`] as [string, string]] : [])],
-      'Net à payer', p.total - p.refunded, [...struck, 'Merci pour votre achat.'])
+      'Net à payer', kmf(p.total - p.refunded), eur(p.total - p.refunded), [...struck, 'Merci pour votre achat.'])
   } else {
     const limit = p.validUntil ? [`Ce devis est valable jusqu'au ${shortDate(p.validUntil)}. Au-delà, les prix et la disponibilité peuvent changer.`] : []
-    page.totals([], 'Total du devis', p.total, [...filled(p.notes), ...struck, ...limit])
+    page.totals([], 'Total du devis', kmf(p.total), eur(p.total), [...filled(p.notes), ...struck, ...limit])
     page.agreement()
   }
-  page.footers(p)
-  return doc.output('arraybuffer')
+  page.footers(p.shop)
+  return page.doc.output('arraybuffer')
 }

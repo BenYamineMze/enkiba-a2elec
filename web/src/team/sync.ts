@@ -2,7 +2,7 @@ import type { ShopDb } from './db'
 import { TABLES } from './db'
 import { HttpError, request, select } from './http'
 import type { People, Person, Role, ShopInfo, TableName, Tables } from './model'
-import type { Send } from './outbox'
+import { obsolete, type Send } from './outbox'
 
 // Envoi de ce qui a été écrit ici, puis réception des changements du serveur, table par table
 // (mêmes règles que l'app Android).
@@ -22,12 +22,17 @@ const COLUMNS: Record<TableName, string> = {
   quotes: 'seller_id,client_id,status,total_price,valid_until,notes,converted_sale_id,created_at,archived_at',
   quote_items: 'quote_id,product_id,product_name,quantity,list_price,unit_price,total_price,archived_at',
   chat_messages: 'sender_id,body,created_at',
+  product_costs: 'cost_price',
+  inventory_sessions: 'status,created_by,created_at',
+  inventory_counts: 'session_id,product_id,counted,expected,counted_by,counted_at',
 }
+/** Colonne qui sert d'identifiant, quand ce n'est pas `id`. */
+const keyOf = (table: TableName) => (table === 'product_costs' ? 'product_id' : 'id')
 /** Tables supprimées logiquement (les autres n'ont pas la colonne). */
 const SOFT_DELETED: TableName[] = ['products', 'clients', 'sales', 'quotes', 'chat_messages']
 
 export const columnsOf = (table: TableName) =>
-  `id,updated_at,${COLUMNS[table]}${SOFT_DELETED.includes(table) ? ',deleted_at' : ''}`
+  `${keyOf(table) === 'id' ? '' : 'id:'}${keyOf(table)},updated_at,${COLUMNS[table]}${SOFT_DELETED.includes(table) ? ',deleted_at' : ''}`
 
 /** Point de départ d'une synchro : le dernier horodatage reçu, moins le recouvrement. */
 export function startFrom(cursor: string | undefined): string {
@@ -39,17 +44,18 @@ export function startFrom(cursor: string | undefined): string {
  * Lignes après (horodatage, id). L'id départage les lignes écrites au même instant :
  * une clôture en modifie des centaines d'un coup, bien plus qu'une page.
  */
-export const after = (ts: string, id: string) => `(updated_at.gt."${ts}",and(updated_at.eq."${ts}",id.gt."${id}"))`
+export const after = (ts: string, id: string, key = 'id') => `(updated_at.gt."${ts}",and(updated_at.eq."${ts}",${key}.gt."${id}"))`
 
 type Fetch = <T extends TableName>(table: T, params: Record<string, string>) => Promise<Tables[T][]>
 
 export async function pullTable<T extends TableName>(db: Pick<ShopDb, 'getMeta' | 'applyPage'>, shopId: string, table: T, fetchRows: Fetch = select as Fetch) {
   let ts = startFrom(await db.getMeta<string>(`cursor_${table}`))
   let id = FIRST_ID
+  const key = keyOf(table)
   for (;;) {
     const rows = await fetchRows(table, {
-      shop_id: `eq.${shopId}`, or: after(ts, id), select: columnsOf(table),
-      order: 'updated_at.asc,id.asc', limit: String(PAGE),
+      shop_id: `eq.${shopId}`, or: after(ts, id, key), select: columnsOf(table),
+      order: `updated_at.asc,${key}.asc`, limit: String(PAGE),
     })
     const last = rows.at(-1)
     if (!last) return
@@ -61,8 +67,12 @@ export async function pullTable<T extends TableName>(db: Pick<ShopDb, 'getMeta' 
   }
 }
 
-const post = ({ path, method, body }: Send) =>
-  request<null>(`rest/v1/${path}`, { method, body: JSON.stringify(body), headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } })
+async function post({ path, method, body, must }: Send) {
+  const rows = await request<unknown[] | null>(`rest/v1/${path}`, {
+    method, body: JSON.stringify(body), headers: { Prefer: must ? 'return=representation' : 'resolution=ignore-duplicates,return=minimal' },
+  })
+  if (must && !rows?.length) throw new HttpError(403, 'aucune ligne modifiée')
+}
 
 /** Refus définitif de cette écriture, à distinguer d'une panne ou d'une session terminée. */
 const refused = (e: unknown): e is HttpError =>
@@ -73,7 +83,7 @@ const refused = (e: unknown): e is HttpError =>
  * renvoyer une écriture dont la réponse s'est perdue ne compte pas la vente deux fois.
  * Une panne arrête tout (rien n'est reçu ensuite) ; un refus garde l'écriture et passe à la suivante.
  */
-export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markRejected' | 'undo'>, retryRefused = true, send: (s: Send) => Promise<unknown> = post) {
+export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markRejected' | 'drop'>, retryRefused = true, send: (s: Send) => Promise<unknown> = post) {
   for (const entry of await db.pending()) {
     if (entry.error && !retryRefused) continue
     try {
@@ -82,8 +92,8 @@ export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markR
       }
     } catch (e) {
       if (!refused(e)) throw e
-      // Un devis ne donne qu'une vente : la première arrivée au serveur (même règle que l'app Android)
-      if (e.status === 409 && entry.kind === 'sale' && entry.edit && e.message.includes('sales_source_quote_uniq')) { await db.undo(entry); continue }
+      const notice = obsolete(entry, e.status, e.message)
+      if (notice) { await db.drop(entry, notice); continue }
       await db.markRejected(entry, `${e.status} ${e.message}`.slice(0, 300))
       continue
     }
@@ -93,10 +103,10 @@ export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markR
 
 const CHAT_DAYS = 90
 
-/** Discussion seule, écran ouvert : bien plus léger qu'une synchro complète. */
-export async function syncChat(db: ShopDb, shopId: string) {
+/** Quelques tables seulement (discussion, comptage) : bien plus léger qu'une synchro complète. */
+export async function syncOnly(db: ShopDb, shopId: string, tables: TableName[]) {
   await pushPending(db, false)
-  await pullTable(db, shopId, 'chat_messages')
+  for (const table of tables) await pullTable(db, shopId, table)
 }
 
 export type SyncResult =
@@ -116,7 +126,11 @@ export async function syncShop(db: ShopDb, userId: string, shopId: string): Prom
   const team: People = Object.fromEntries(people.map(({ id, username, lastname }) => [id, { username, lastname }]))
   await db.setMeta('team', team)
   await pushPending(db)
-  for (const table of TABLES) await pullTable(db, shopId, table)
+  for (const table of TABLES) {
+    // Prix d'achat : aucun ne reste sur l'appareil d'un vendeur, même s'il a été admin
+    if (table === 'product_costs' && member.role !== 'admin') await db.clearTable(table)
+    else await pullTable(db, shopId, table)
+  }
   await db.purgeChat(Date.now() - CHAT_DAYS * 24 * 3600_000)
   await db.setMeta('synced_at', new Date().toISOString())
   return { status: 'ok', shop, role: member.role, me: team[userId] }

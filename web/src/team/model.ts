@@ -64,6 +64,20 @@ export interface Quote extends Row {
 
 export interface ChatMessage extends Row { sender_id: string; body: string; created_at: string }
 
+/** Prix d'achat ; `id` est celui de l'article. Réservé aux admins. */
+export interface ProductCost extends Row { cost_price: number }
+
+export interface InventorySession extends Row { status: 'open' | 'validated' | 'cancelled'; created_by: string; created_at: string }
+export interface InventoryCount extends Row {
+  session_id: string
+  product_id: string
+  counted: number
+  /** Stock vu par l'appareil au moment du comptage. */
+  expected: number
+  counted_by: string
+  counted_at: string
+}
+
 export interface Tables {
   products: Product
   clients: Client
@@ -73,6 +87,9 @@ export interface Tables {
   quotes: Quote
   quote_items: QuoteItem
   chat_messages: ChatMessage
+  product_costs: ProductCost
+  inventory_sessions: InventorySession
+  inventory_counts: InventoryCount
 }
 export type TableName = keyof Tables
 

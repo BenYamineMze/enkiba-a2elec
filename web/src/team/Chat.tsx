@@ -12,7 +12,7 @@ const hour = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: 
 export function Chat({ shop, userId, isAdmin, shopName, onSend, onRetract }: {
   shop: ShopState; userId: string; isAdmin: boolean; shopName: string; onSend: (text: string) => Promise<void>; onRetract: (id: string) => Promise<void>
 }) {
-  const { data, pending, people, refreshChat, markChatRead } = shop
+  const { data, pending, people, refreshOnly, markChatRead } = shop
   const [draft, setDraft] = useState('')
   const [chosen, setChosen] = useState<Bubble | null>(null)
   const [failed, setFailed] = useState(false)
@@ -24,11 +24,11 @@ export function Chat({ shop, userId, isAdmin, shopName, onSend, onRetract }: {
   const lastId = days.at(-1)?.items.at(-1)?.id
 
   useEffect(() => {
-    const poll = () => { if (document.visibilityState === 'visible') void refreshChat() }
+    const poll = () => { if (document.visibilityState === 'visible') void refreshOnly(['chat_messages']) }
     poll()
     const timer = setInterval(poll, POLL_MS)
     return () => clearInterval(timer)
-  }, [refreshChat])
+  }, [refreshOnly])
   // Lu seulement si l'écran est vraiment sous les yeux
   useEffect(() => { if (document.visibilityState === 'visible') markChatRead() }, [lastId, markChatRead])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [lastId])
