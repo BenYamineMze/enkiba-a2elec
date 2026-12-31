@@ -1,3 +1,4 @@
+import { currentPlace, parsePlace, placeText } from './location'
 import { useState } from 'react'
 import { loadStorefront, saveShop, saveStorefront, shopForm, type Storefront as Row } from './admin'
 import { Icon } from './icons'
@@ -40,17 +41,29 @@ export const Storefront = ({ shopId, onSaved }: { shopId: string; onSaved: (mess
   <Remote load={() => loadStorefront(shopId)}>{(row) => <StorefrontForm shopId={shopId} initial={row} onSaved={onSaved} />}</Remote>
 </>
 
+/** Position en cours de saisie ; null tant qu'elle n'est pas complète. */
+const readable = (text: string) => { try { return parsePlace(text) } catch { return null } }
+
 function StorefrontForm({ shopId, initial, onSaved }: { shopId: string; initial: Row; onSaved: (message: string) => void }) {
   const [row, setRow] = useState(initial)
   const [form, setForm] = useState({
     online: row.storefront_online, title: row.storefront_title ?? '', hours: row.opening_hours ?? '', showStock: row.storefront_show_stock,
+    place: placeText(row.geo_lat !== null && row.geo_lng !== null ? { lat: row.geo_lat, lng: row.geo_lng } : null),
   })
   const task = useTask()
   const advice = phoneAdvice(row.phone)
+  const place = readable(form.place)
   const url = `${location.origin}/${row.slug}`
   const save = () => void task.run(async () => {
-    setRow(await saveStorefront(shopId, form))
+    setRow(await saveStorefront(shopId, { ...form, place: parsePlace(form.place) }))
     onSaved(form.online ? 'Enregistré : le site est en ligne' : 'Enregistré : le site est hors ligne')
+  })
+  const locating = useTask()
+  const [accuracy, setAccuracy] = useState<number | null>(null)
+  const locate = () => void locating.run(async () => {
+    const found = await currentPlace()
+    setForm((f) => ({ ...f, place: placeText(found.place) }))
+    setAccuracy(found.accuracy)
   })
   const share = async () => {
     try {
@@ -78,6 +91,13 @@ function StorefrontForm({ shopId, initial, onSaved }: { shopId: string; initial:
       <label>Horaires
         <textarea rows={3} maxLength={300} value={form.hours} placeholder={'Lundi au samedi : 8 h à 17 h'} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
       </label>
+      <Field label="Position du magasin" value={form.place} placeholder="-11.70216, 43.25506" autoComplete="off" onChange={(place) => { setForm({ ...form, place }); setAccuracy(null) }} hint="Pour l'itinéraire des clients. Prenez-la sur place, ou copiez-la depuis Google Maps. Vide : l'adresse écrite est utilisée." />
+      <p className="actions">
+        <button className="link" type="button" disabled={locating.busy} onClick={locate}>{locating.busy ? 'Recherche…' : 'Utiliser ma position'}</button>
+        {place && <a className="link" href={`https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`} target="_blank" rel="noreferrer">Vérifier sur la carte</a>}
+      </p>
+      {accuracy !== null && <p className="notice" role="status">Position prise, à {accuracy} m près.{accuracy > 50 && " C'est peu précis : réessayez dehors."} Touchez « Enregistrer » pour la publier.</p>}
+      {locating.error && <p className="error" role="alert">{locating.error}</p>}
       <small>Les quantités en stock, les prix d'achat, les ventes et les clients ne sont jamais publiés. L'adresse et le téléphone viennent de « Ma boutique ».</small>
     </Form>
   )

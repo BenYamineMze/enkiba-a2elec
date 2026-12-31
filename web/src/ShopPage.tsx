@@ -5,7 +5,7 @@ import {
   categories, categoryOf, changeQuantity, listLines, listMessage, mosaic, search, tintFor, total,
   type Category, type Line, type List, type Sort,
 } from './catalog'
-import { formatPrice, initials, whatsappLink, whatsappNumber } from './format'
+import { directionsLink, formatPrice, initials, whatsappLink, whatsappNumber } from './format'
 import { Drawing } from './Drawing'
 import { Picture } from './Picture'
 import { Hero } from './Hero'
@@ -234,10 +234,14 @@ function ListSheet({ shop, lines, change, onBrowse }: ListSheetProps) {
 
 function Contact({ shop }: { shop: Shop }) {
   const number = whatsappNumber(shop.phone)
+  const directions = directionsLink(shop)
   return (
     <footer id="magasin">
       <div className="cols">
-        <h2>Passez nous voir</h2>
+        <div className="here">
+          <h2>Passez nous voir</h2>
+          {directions && <a className="map" href={directions} target="_blank" rel="noopener noreferrer"><Streets /><span>Itinéraire<Icon name="arrow" /></span></a>}
+        </div>
         {(shop.address || shop.phone) && (
           <div>
             <h3>{shop.address ? 'Adresse' : 'Téléphone'}</h3>
@@ -252,6 +256,16 @@ function Contact({ shop }: { shop: Shop }) {
     </footer>
   )
 }
+
+/** Plan décoratif, pas celui du quartier : la vraie carte s'ouvre au toucher. */
+const Streets = () => (
+  <svg viewBox="0 0 220 88" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path fill="#124d34" d="M0 0h220v88H0z" />
+    <path fill="none" stroke="#2a7a57" strokeWidth="6" d="M-6 44C40 32 76 52 118 42S190 28 226 38M66-6C62 28 74 58 62 94M134-6C140 24 130 60 148 94M186-6C194 18 190 36 198 94" />
+    <path fill="none" stroke="#34c98b" strokeWidth="3" strokeLinecap="round" strokeDasharray="1 7" d="M-6 44C40 32 76 52 118 42" />
+    <path fill="#34c98b" fillRule="evenodd" d="M118 42s11-9.500 11-18a11 11 0 0 0-22 0c0 8.500 11 18 11 18zM118 28.500a4.200 4.200 0 1 1 0-8.400 4.200 4.200 0 0 1 0 8.400z" />
+  </svg>
+)
 
 const BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/deed.fr'
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:'

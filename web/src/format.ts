@@ -34,3 +34,10 @@ export function whatsappNumber(raw: string): string | null {
 
 export const whatsappLink = (phone: string, message: string) =>
   `https://wa.me/${whatsappNumber(phone) ?? ''}?text=${encodeURIComponent(message)}`
+
+export interface Place { lat: number; lng: number }
+/** Trajet dans Google Maps jusqu'à la position du magasin, sinon jusqu'à l'adresse écrite. */
+export function directionsLink({ address, location }: { address: string | null; location?: Place | null }): string | null {
+  const to = location ? `${location.lat},${location.lng}` : (address ?? '').trim().replace(/\s*\n\s*/g, ', ')
+  return to ? `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: to })}` : null
+}
