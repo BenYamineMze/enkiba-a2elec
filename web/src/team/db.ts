@@ -1,5 +1,5 @@
 import type { TableName, Tables } from './model'
-import type { Entry } from './outbox'
+import { editQuote, type Entry } from './outbox'
 
 // Copie locale d'une boutique (IndexedDB). Une base par compte et par boutique :
 // les données de deux boutiques ne se mélangent jamais sur le même appareil.
@@ -81,6 +81,18 @@ export class ShopDb {
     return finished(tx)
   }
 
+  /** Devis déjà converti ailleurs : cette vente en double est retirée, et l'écran le dira (`undone`). */
+  async undo(entry: Entry): Promise<void> {
+    const tx = this.idb.transaction(['outbox', 'meta'], 'readwrite')
+    const done = finished(tx)
+    done.catch(() => undefined)
+    const meta = tx.objectStore('meta')
+    const undone = (await wait(meta.get('undone') as IDBRequest<string[] | undefined>)) ?? []
+    meta.put([...undone, entry.edit!.id], 'undone')
+    tx.objectStore('outbox').delete(entry.seq!)
+    return done
+  }
+
   /** Le serveur a tout reçu : l'écriture quitte la file et rejoint la copie locale, en une seule transaction. */
   async settle(entry: Entry): Promise<void> {
     const tx = this.idb.transaction([...TABLES, 'outbox'], 'readwrite')
@@ -94,6 +106,13 @@ export class ShopDb {
       if (product) products.put({ ...product, quantity: product.quantity + move.delta })
     }
     for (const table of TABLES) for (const row of entry.rows[table] ?? []) tx.objectStore(table).put(row)
+    if (entry.edit) {
+      const quotes = tx.objectStore('quotes')
+      const quote = await wait(quotes.get(entry.edit.id) as IDBRequest<Tables['quotes'] | undefined>)
+      const edited = quote && editQuote(quote, entry.edit)
+      if (edited?.deleted_at) quotes.delete(edited.id)
+      else if (edited) quotes.put(edited)
+    }
     if (entry.retract) tx.objectStore('chat_messages').delete(entry.retract)
     tx.objectStore('outbox').delete(entry.seq!)
     return done

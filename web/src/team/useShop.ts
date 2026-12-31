@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ShopDb } from './db'
 import { computeHome, type HomeData } from './figures'
 import { NetworkError } from './http'
-import type { ChatMessage, People, Quote } from './model'
+import type { ChatMessage, People } from './model'
 import { withPending, type Entry, type ShopTables } from './outbox'
 import { patchSession, setSession, type Session } from './session'
 import { syncChat, syncShop } from './sync'
@@ -32,6 +32,9 @@ export interface ShopState {
   write: (entry: Entry) => Promise<void>
   refreshChat: () => Promise<void>
   markChatRead: () => void
+  /** Devis dont la vente faite ici a été annulée : un autre appareil les avait déjà convertis. */
+  undone: string[]
+  forgetUndone: () => void
 }
 
 const time = (iso: string) => Date.parse(iso)
@@ -49,7 +52,7 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
   const unavailable = useRef(onUnavailable)
   useEffect(() => { unavailable.current = onUnavailable })
   const [tables, setTables] = useState<ShopTables | null>(null)
-  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [undone, setUndone] = useState<string[]>([])
   const [pending, setPending] = useState<Entry[]>([])
   const [people, setPeople] = useState<People>({})
   const [readAt, setReadAt] = useState(0)
@@ -63,14 +66,14 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
     const d = await mine
     // La file d'abord : une écriture envoyée entre deux lectures est vue deux fois plutôt que zéro
     const waiting = await d.pending()
-    const [products, clients, sales, sale_items, sale_returns, chat_messages, openQuotes, names, syncedAt, chatRead] = await Promise.all([
-      d.all('products'), d.all('clients'), d.all('sales'), d.all('sale_items'), d.all('sale_returns'), d.all('chat_messages'), d.all('quotes'),
-      d.getMeta<People>('team'), d.getMeta<string>('synced_at'), d.getMeta<number>('chat_read'),
+    const [products, clients, sales, sale_items, sale_returns, chat_messages, quotes, quote_items, names, syncedAt, chatRead, cancelled] = await Promise.all([
+      d.all('products'), d.all('clients'), d.all('sales'), d.all('sale_items'), d.all('sale_returns'), d.all('chat_messages'), d.all('quotes'), d.all('quote_items'),
+      d.getMeta<People>('team'), d.getMeta<string>('synced_at'), d.getMeta<number>('chat_read'), d.getMeta<string[]>('undone'),
     ])
     // Une lecture plus récente a démarré entre-temps : elle seule compte
     if (db.current !== mine || turn !== loads.current) return
-    setTables({ products, clients, sales, sale_items, sale_returns, chat_messages })
-    setQuotes(openQuotes)
+    setTables({ products, clients, sales, sale_items, sale_returns, chat_messages, quotes, quote_items })
+    setUndone(cancelled ?? [])
     setPending(waiting)
     setPeople(names ?? {})
     setReadAt((r) => Math.max(r, chatRead ?? 0))
@@ -159,8 +162,8 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
 
   const data = useMemo(() => tables && withPending(tables, pending), [tables, pending])
   const home = useMemo(
-    () => data && computeHome({ products: data.products, sales: data.sales, returns: data.sale_returns, quotes }, role === 'admin' ? null : userId),
-    [data, quotes, role, userId])
+    () => data && computeHome({ products: data.products, sales: data.sales, returns: data.sale_returns, quotes: data.quotes }, role === 'admin' ? null : userId),
+    [data, role, userId])
 
   // Heure du serveur seulement : l'horloge de l'appareil peut avancer et masquer des messages
   const received = tables?.chat_messages
@@ -172,5 +175,10 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
     void db.current?.then((d) => d.setMeta('chat_read', newest)).catch(() => undefined)
   }, [received, readAt, userId])
 
-  return { data, home, people, pending, unread, sync, ready, refresh: () => void run(true), write, refreshChat, markChatRead }
+  const forgetUndone = useCallback(() => {
+    setUndone([])
+    void db.current?.then((d) => d.setMeta('undone', [])).catch(() => undefined)
+  }, [])
+
+  return { data, home, people, pending, unread, sync, ready, refresh: () => void run(true), write, refreshChat, markChatRead, undone, forgetUndone }
 }

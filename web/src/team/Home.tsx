@@ -82,7 +82,7 @@ function Figures({ data, shop, isAdmin }: { data: HomeData; shop: ShopState; isA
       <section className="tiles">
         <Tile tone="mint" icon="till" value={String(data.salesCount)} label="Ventes du jour" />
         <Tile tone="peach" icon="boxAlert" value={String(data.lowStock)} label="Stock faible" />
-        <Tile tone="sky" icon="quote" value={String(data.openQuotes)} label="Devis en cours" />
+        <a href="#devis"><Tile tone="sky" icon="quote" value={String(data.openQuotes)} label="Devis en cours" /></a>
         {isAdmin
           ? <Tile tone="lav" icon="wallet" value={formatCompact(data.stockValue, formatPrice)} label="Valeur du stock (KMF)" />
           : <Tile tone="lav" icon="boxFull" value={String(data.products)} label="Articles en catalogue" />}
