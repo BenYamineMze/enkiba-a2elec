@@ -1,6 +1,7 @@
 import type { Place } from '../format'
 import { patchRow, only } from './account'
 import type { Announcement } from './announcements'
+import type { Socials } from './socials'
 import { download, HttpError, NetworkError, request, select, upload } from './http'
 import type { Product, Role, ShopInfo } from './model'
 import { memberProblem, shopProblem, UserError, type MemberForm, type ShopForm } from './rules'
@@ -31,14 +32,18 @@ export interface Storefront {
   geo_lat: number | null
   geo_lng: number | null
   announcements: Announcement[]
+  social_tiktok: string | null
+  social_facebook: string | null
+  social_instagram: string | null
 }
-const STOREFRONT = 'slug,phone,storefront_online,storefront_title,opening_hours,storefront_show_stock,geo_lat,geo_lng,announcements'
+const STOREFRONT = 'slug,phone,storefront_online,storefront_title,opening_hours,storefront_show_stock,geo_lat,geo_lng,announcements,social_tiktok,social_facebook,social_instagram'
 
 export const loadStorefront = async (shopId: string) => only(await select<Storefront>('shops', { id: `eq.${shopId}`, select: STOREFRONT }))
-export const saveStorefront = (shopId: string, form: { online: boolean; title: string; hours: string; showStock: boolean; place: Place | null; news: Announcement[] }) =>
+export const saveStorefront = (shopId: string, form: { online: boolean; title: string; hours: string; showStock: boolean; place: Place | null; news: Announcement[]; socials: { [N in keyof Socials]: string | null } }) =>
   patchRow<Storefront>('shops', { id: `eq.${shopId}`, select: STOREFRONT }, {
     storefront_online: form.online, storefront_title: form.title.trim(), opening_hours: form.hours.trim(), storefront_show_stock: form.showStock,
     geo_lat: form.place?.lat ?? null, geo_lng: form.place?.lng ?? null, announcements: form.news,
+    social_tiktok: form.socials.tiktok, social_facebook: form.socials.facebook, social_instagram: form.socials.instagram,
   })
 
 /** Article sur le site ; null si la boutique n'est pas en ligne. */
