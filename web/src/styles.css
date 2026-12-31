@@ -77,7 +77,7 @@ section{padding-top:44px}
 .chips button{flex:none;min-height:46px;padding:0 18px;border-radius:16px;font-size:15px;font-weight:600;background:#fff;color:var(--mute)}
 .chips button[aria-pressed=true]{background:var(--deep);color:#fff}
 select{height:46px;border:0;border-radius:16px;background:#fff;padding:0 40px 0 18px;font-weight:600;font-size:16px;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2317241f' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 16px;padding-top:6px}
 .card{background:#fff;border-radius:30px;padding:10px;position:relative;display:flex;flex-direction:column;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
 .card:hover{transform:translateY(-6px);box-shadow:var(--shadow)}
 .card .pic{display:block;border-radius:22px;overflow:hidden;width:100%}
@@ -142,6 +142,18 @@ dialog::backdrop{background:#04170fb3}
 .stock::before{content:"";width:10px;height:10px;border-radius:4px;background:currentColor}.stock.no{color:#a8480f}
 .sheet .btn{width:100%;margin-top:auto}
 .sheet .ask{width:100%;text-align:center;padding:14px;font-weight:600;color:var(--link)}
+/* Familles : une pile de cartes, puis tous les modèles */
+.pile{box-shadow:0 -14px 0 -7px #dcebe4,0 -28px 0 -14px #cbdfd6}.pile:hover{box-shadow:0 -14px 0 -7px #dcebe4,0 -28px 0 -14px #cbdfd6,var(--shadow)}
+.tag.many{background:var(--deep);color:#fff}.card strong .from{margin:0 5px 0 0}
+.models{width:min(780px,100% - 24px)}.models[open]{display:flex;flex-direction:column;overflow:hidden}
+.models .x{background:var(--bg)}
+.intro{padding:26px 26px 16px}.intro h2{font-size:clamp(25px,3vw,32px);padding-right:60px}.intro p{color:var(--mute);font-weight:600;margin-top:4px}
+.intro .chips{margin-top:14px;flex:none}.intro .chips button:not([aria-pressed=true]){background:var(--bg)}
+.models ul{list-style:none;margin:0;padding:0 26px 26px;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 14px}
+.models li .pic{display:block;width:100%;border-radius:20px;overflow:hidden}.models li .pic svg{width:100%}
+.models li b{display:block;margin-top:9px;font-size:15px;font-weight:600;line-height:1.25}.models li b::first-letter{text-transform:uppercase}
+.models li>span{font-weight:800}.models li small{color:var(--mute);font-weight:600;font-size:12px;margin-left:4px}.models li em{display:block;font-style:normal;font-size:13px;font-weight:600;color:#a8480f}
+.models .pill button{width:38px;height:40px}
 .liste{width:min(520px,100% - 24px)}
 .liste .in{padding:30px 26px 26px}
 .liste h2{font-size:32px;margin-bottom:18px}
@@ -173,7 +185,9 @@ dialog::backdrop{background:#04170fb3}
  .liste .in{padding:26px 18px 20px}.liste li{grid-template-columns:52px minmax(0,1fr) auto;gap:11px}.liste li b{font-size:15px}.qty{gap:0}.qty button{width:38px}
  .big h3{font-size:20px}
  .bar{flex-wrap:wrap}.chips{flex-basis:100%;margin-inline:-16px;padding-inline:16px}select{margin-left:auto}
- .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 10px}
+ .intro{padding:20px 16px 14px}.intro .chips{margin-inline:-16px;padding-inline:16px}.models ul{padding:0 16px 18px;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px}
+ .models .pick{--r:12px;border-radius:20px 0 0;padding:5px 0 0 5px}.models .pill button{width:35px;height:38px}.models .pill span{min-width:16px;font-size:14px}
  .card{border-radius:26px;padding:7px}.card .pic{border-radius:20px}.card .txt{padding:10px 7px 6px}.card h3{font-size:15px}
  .card strong{font-size:17px}.tag{left:14px;top:14px}
  .job{grid-template-columns:minmax(0,1fr);border-radius:32px}.job .l{padding:36px 24px 0}.job .r{min-height:360px}
@@ -208,3 +222,4 @@ footer a:hover{color:#fff;text-decoration:underline}
 .plain .shops a{display:flex;align-items:center;gap:14px;background:#fff;border-radius:22px;padding:14px;font-weight:700;font-size:18px;text-align:left}
 .plain .shops a:hover{box-shadow:var(--shadow)}
 .plain .mono{width:52px;height:52px;border-radius:17px;background:var(--mint);color:var(--link);display:grid;place-items:center;font-weight:800}
+@media(max-width:350px){.models ul{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -5,6 +5,7 @@ import {
   categories, categoryOf, changeQuantity, listLines, listMessage, mosaic, search, tintFor, total,
   type Category, type Line, type List, type Sort,
 } from './catalog'
+import { entries, families, sizes, type Family } from './families'
 import { directionsLink, formatPrice, initials, whatsappLink, whatsappNumber } from './format'
 import { Drawing } from './Drawing'
 import { Picture } from './Picture'
@@ -40,11 +41,14 @@ export function ShopPage({ shop, products }: Storefront) {
   const [sort, setSort] = useState<Sort>('')
   const [shown, setShown] = useState(PAGE)
   const [opened, setOpened] = useState<Product | null>(null)
+  const [family, setFamily] = useState<Family | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const [list, change] = useList(shop.slug)
 
   const cats = useMemo(() => categories(products), [products])
   const found = useMemo(() => search(products, query, category, sort), [products, query, category, sort])
+  const groups = useMemo(() => families(products), [products])
+  const cards = useMemo(() => entries(found, groups, sort), [found, groups, sort])
   const lines = useMemo(() => listLines(list, products), [list, products])
   const count = lines.reduce((n, l) => n + l.quantity, 0)
 
@@ -86,7 +90,9 @@ export function ShopPage({ shop, products }: Storefront) {
             </select>
           </div>
           <div className="grid">
-            {found.slice(0, shown).map((p) => (
+            {cards.slice(0, shown).map(({ family, product: p }) => family ? (
+              <FamilyCard key={family.key} family={family} onOpen={() => setFamily(family)} />
+            ) : (
               <article key={p.id} className={p.available === false ? 'card out' : 'card'}>
                 {p.available === false && <span className="tag">En rupture</span>}
                 <div className="shot">
@@ -101,7 +107,7 @@ export function ShopPage({ shop, products }: Storefront) {
             ))}
             {found.length === 0 && <p className="none">{products.length ? 'Aucun article ne correspond. Essayez un autre mot.' : 'Les articles arrivent bientôt.'}</p>}
           </div>
-          {found.length > shown && <button className="more" type="button" onClick={() => setShown(shown + PAGE)}>Afficher plus d'articles</button>}
+          {cards.length > shown && <button className="more" type="button" onClick={() => setShown(shown + PAGE)}>Afficher plus d'articles</button>}
         </section>
 
         <section className="wrap">
@@ -132,6 +138,12 @@ export function ShopPage({ shop, products }: Storefront) {
         <a href="#magasin"><Icon name="pin" />Magasin</a>
       </div>
 
+      {family && (
+        <Modal label={family.name} className="models" onClose={() => setFamily(null)}>
+          {() => <Models family={family} list={list} change={change} onOpen={setOpened} />}
+        </Modal>
+      )}
+      {/* Après la famille : la fiche d'un modèle s'ouvre par-dessus, et la fermer y ramène */}
       {opened && (
         <Modal label={opened.name} onClose={() => setOpened(null)}>
           {(close) => (
@@ -176,6 +188,52 @@ function Pick({ name, quantity, onChange }: { name: string; quantity: number; on
       </div>
     </div>
   )
+}
+
+/** Petite pile de cartes : plusieurs modèles d'un même article. */
+function FamilyCard({ family, onOpen }: { family: Family; onOpen: () => void }) {
+  const out = family.models.every((m) => m.product.available === false)
+  return (
+    <article className={out ? 'card pile out' : 'card pile'}>
+      <span className="tag many">{family.models.length} modèles</span>
+      <button type="button" className="pic" style={{ background: tintOf(family.cover).bg }} aria-label={`${family.name}, voir les ${family.models.length} modèles`} onClick={onOpen}>{drawingOf(family.cover)}</button>
+      <div className="txt">
+        <h3>{family.name}</h3>
+        <strong><small className="from">dès</small>{formatPrice(family.from)}<small>KMF</small></strong>
+      </div>
+    </article>
+  )
+}
+
+interface ModelsProps { family: Family; list: List; change: (id: string, delta: number) => void; onOpen: (p: Product) => void }
+
+function Models({ family, list, change, onOpen }: ModelsProps) {
+  const [size, setSize] = useState('')
+  const filters = sizes(family)
+  return <>
+    <div className="intro">
+      <h2>{family.name}</h2>
+      <p>{family.models.length} modèles, dès {formatPrice(family.from)}&nbsp;KMF</p>
+      {filters.length > 0 && (
+        <div className="chips">
+          {['', ...filters].map((s) => <button key={s} type="button" aria-pressed={s === size} onClick={() => setSize(s)}>{s || 'Tous'}</button>)}
+        </div>
+      )}
+    </div>
+    <ul>
+      {family.models.filter((m) => !size || m.size === size).map(({ product: p, label, rest }) => (
+        <li key={p.id} className={p.available === false ? 'out' : undefined}>
+          <div className="shot">
+            <button type="button" className="pic" style={{ background: tintOf(p).bg }} aria-label={`${p.name}, voir la fiche`} onClick={() => onOpen(p)}>{drawingOf(p)}</button>
+            <Pick name={p.name} quantity={list[p.id] ?? 0} onChange={(delta) => change(p.id, delta)} />
+          </div>
+          <b>{size ? rest : label}</b>
+          <span>{formatPrice(p.price)}<small>KMF</small></span>
+          {p.available === false && <em>En rupture</em>}
+        </li>
+      ))}
+    </ul>
+  </>
 }
 
 const SPAN = { big: 'tile big', 1: 'tile', 2: 'tile w2', 4: 'tile w4' } as const
