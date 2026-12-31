@@ -1,6 +1,6 @@
 import type { Product } from './api'
 import { normalize } from './format'
-import { breaker, findNeeds, POT, type Need } from './rooms'
+import { breaker, findNeeds, POT, type Need } from './needs'
 
 // « À prendre avec » : articles qui complètent celui de la fiche, trouvés par leur nom comme dans
 // la maison interactive. Rien à saisir.

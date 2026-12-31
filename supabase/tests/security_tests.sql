@@ -414,6 +414,24 @@ begin
     end;
   end loop;
 
+  -- Maison interactive : les projets éteints ne sortent pas, et la forme est contrôlée
+  begin
+    if public.storefront(v_slug) -> 'shop' -> 'house' = 'null'::jsonb then ok := ok + 1; else failures := failures || 'maison d''origine'; end if;
+    update public.shops set house = '[{"id": "prise", "on": true, "lines": [{"auto": "fil"}]}, {"id": "perso-1", "on": false, "title": "Brouillon"}]' where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'house' = '[{"id": "prise", "on": true, "lines": [{"auto": "fil"}]}]'::jsonb then ok := ok + 1; else failures := failures || ('maison publique : ' || coalesce((public.storefront(v_slug) -> 'shop' -> 'house')::text, 'null')); end if;
+  exception when others then failures := failures || ('admin règle la maison : ' || sqlerrm);
+  end;
+  for v_n in 1..8 loop
+    begin
+      update public.shops set house = (array[
+        '{"id": "prise", "on": true}', '[]', '[{"on": true}]', '[{"id": 5, "on": true}]', '[{"id": "prise"}]', '[{"id": "prise", "on": "oui"}]',
+        '[{"id": "prise", "on": true, "title": ""}]',
+        jsonb_build_array(jsonb_build_object('id', 'prise', 'on', true, 'text', repeat('a', 81)))::text])[v_n]::jsonb where id = v_shop_a;
+      failures := failures || ('maison mal formée acceptée, cas ' || v_n);
+    exception when check_violation then ok := ok + 1;
+    end;
+  end loop;
+
   -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
   begin
     insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
@@ -445,7 +463,7 @@ begin
   execute 'set local role anon';
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
-  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'location', 'name', 'phone', 'slug', 'title']
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'title']
      and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;

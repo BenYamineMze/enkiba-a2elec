@@ -34,6 +34,13 @@ export function ShopSettings({ shop, onSaved }: { shop: ShopInfo; onSaved: (mess
           <Icon name="chevron" size={20} />
         </a>
       </li>
+      <li>
+        <a href="#maison">
+          <span className="badge peach"><Icon name="home" size={20} /></span>
+          <span className="label">Ma maison<small>Ce que vos clients peuvent installer</small></span>
+          <Icon name="chevron" size={20} />
+        </a>
+      </li>
     </ul>
   </>
 }

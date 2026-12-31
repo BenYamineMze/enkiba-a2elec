@@ -214,3 +214,12 @@ blockquote{margin:0;background:var(--card);border-radius:16px;padding:14px 16px;
 @media(max-height:620px){.lock img{display:none}}
 @media(max-width:350px){.today{flex-direction:column;align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){*,*::backdrop{animation:none!important}}
+
+/* Ma maison */
+.mini{background:#0b3b27;border-radius:26px;padding:10px 10px 12px;overflow:hidden}.mini p{color:#fff;font-weight:700;text-align:center;margin-top:8px}
+.projects li{display:flex;align-items:center}.group.projects a{flex:1;width:auto}.group.projects .switch{width:auto;flex:none;padding-left:0}.projects .badge:not(.mint){background:var(--line);color:var(--mute)}.projects input:disabled{opacity:.45;cursor:default}
+.order{flex:none;display:flex}.group .order button{width:48px;min-height:48px;padding:0;justify-content:center}.order svg{rotate:90deg}.order button:first-child svg{rotate:-90deg}.order button:disabled{opacity:.3;cursor:default}
+.choice{display:grid;gap:10px}.choice legend{font-weight:700;margin-bottom:8px}.choice>div{display:flex;flex-wrap:wrap;gap:8px}.choice>div button{min-height:46px;min-width:46px;padding:0 13px;border-radius:14px;background:var(--card);font-weight:600;font-size:14px}.choice>div [aria-pressed=true]{background:var(--link);color:var(--card)}.choice .quiet{justify-self:center}
+.choice .art,.items .art{width:46px;height:46px;border-radius:13px}.choice .badge:not(.mint){background:var(--line);color:var(--mute)}
+.items li{display:flex;align-items:center;gap:14px;padding:9px 14px}.items li:has(>button:only-child){padding:0}.group.items .label button{width:auto;min-height:34px;padding:0;display:inline-flex}.group.items .label .chip{padding:0 10px;min-height:28px;margin-top:4px}.group.items .square{width:44px;min-height:44px;height:44px;padding:0;display:grid;box-shadow:none;background:none}
+.stay{position:sticky;bottom:12px;z-index:1}

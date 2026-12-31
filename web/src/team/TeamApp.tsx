@@ -11,6 +11,7 @@ import { invoicePaper, quotePaper, type Paper, type Ready, type Report } from '.
 import { shortRef } from './figures'
 import { History, SaleDetail } from './History'
 import { Home } from './Home'
+import { HouseSettings } from './HouseScreen'
 import { ClosingScreen } from './ClosingScreen'
 import { Stats } from './StatsScreen'
 import { labelsReport } from './inventory'
@@ -61,7 +62,7 @@ export function TeamApp() {
 const TABS = ['accueil', 'produits', 'historique', 'stats'] as const satisfies readonly Tab[]
 /** Réglages ouverts depuis le menu de l'avatar, et qui peut les voir. */
 const SETTINGS = {
-  profil: 'all', 'mot-de-passe': 'all', pin: 'all', boutique: 'admin', vitrine: 'admin', equipe: 'admin', boutiques: 'super',
+  profil: 'all', 'mot-de-passe': 'all', pin: 'all', boutique: 'admin', vitrine: 'admin', maison: 'admin', equipe: 'admin', boutiques: 'super',
 } as const
 type Setting = keyof typeof SETTINGS
 type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | 'devis' | 'produit' | 'article' | 'inventaire' | 'cloture' | Setting; id?: string }
@@ -195,6 +196,9 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
       case 'pin': return <PinSettings onSaved={setToast} onLeave={onLeave} />
       case 'boutique': return <ShopSettings shop={session.shop!} onSaved={saved} />
       case 'vitrine': return <Storefront shopId={shopId} onSaved={setToast} />
+      case 'maison':
+        // Le catalogue vient de l'appareil : attendre sa lecture
+        return data ? <HouseSettings shopId={shopId} id={id} products={data.products} onSaved={setToast} /> : null
       case 'equipe':
         if (!id) return <Team shopId={shopId} me={userId} />
         return id === 'nouveau' ? <NewMember shopId={shopId} onSaved={saved} /> : <MemberDetail key={id} shopId={shopId} id={id} me={userId} onSaved={saved} />

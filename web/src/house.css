@@ -1,0 +1,15 @@
+/* Dessin de la maison interactive : site vitrine et aperçu dans l'app de l'équipe */
+.plan{position:relative}.plan svg{display:block}.plan>svg{width:100%;height:auto}
+.plan .o{fill:#1b5c41;transition:fill .5s}.plan .on .o{fill:var(--c)}.plan .usable{cursor:pointer}
+@supports(fill:color-mix(in srgb,red 15%,blue)){.plan .piece:not(.on) .o{fill:color-mix(in srgb,var(--c) 15%,#0f4630)}.plan .usable:not(.on):hover .o{fill:color-mix(in srgb,var(--c) 28%,#0f4630)}}
+.plan .ray{fill:#ffe48a;opacity:0;transition:opacity .5s}.plan .on .ray:not(.never){opacity:.55}.plan .bulb{fill:#2c6a4e;transition:fill .5s}.plan .on .bulb{fill:#fffbe6}
+.plan .wire{fill:none;stroke:#1b5c41;stroke-width:3}.plan .on .wire{stroke:#0e7a4f;stroke-dasharray:5 5;animation:run 1s linear infinite}@keyframes run{to{stroke-dashoffset:-20}}
+.plan .stem{fill:none;stroke:#07301f;stroke-width:5}.plan .cord{fill:none;stroke:#1b5c41;stroke-width:3}.plan .on .cord{stroke:#5e6e68}
+.plan .duct{fill:none;stroke:#1b5c41;stroke-width:9;transition:stroke .5s}.plan .on .duct{stroke:#6d7279;stroke-dasharray:4 2}
+.plan .spot{position:absolute;width:44px;height:44px;min-height:0;margin:-22px;padding:0;border-radius:50%;display:grid;place-items:center;background:none;box-shadow:none}
+.plan .spot::before,.plan .spot::after{content:"";grid-area:1/1;border-radius:50%;width:26px;height:26px}
+.plan .spot::before{background:radial-gradient(circle,#0e7a4f 5px,#fff 6px);box-shadow:0 4px 14px #0006;transition:width .3s,height .3s}
+.plan .spot::after{border:2px solid #fff;animation:ping 2.2s ease-out infinite}@keyframes ping{from{transform:scale(1);opacity:.9}to{transform:scale(2);opacity:0}}
+.plan .spot svg{grid-area:1/1;position:relative;color:#0e7a4f}.plan .own::before{width:34px;height:34px;background:#fff}
+.plan .spot.on::before{width:42px;height:42px;background:none;border:3px solid #f0904a;box-shadow:0 0 0 2px #fff}.plan .spot.on::after{display:none}.plan .own.on::before{background:#fff}
+@media(max-width:900px){.plan .spot{width:36px;height:36px;margin:-18px}.plan .spot::before,.plan .spot::after{width:20px;height:20px}.plan .own::before{width:26px;height:26px}.plan .spot.on::before{width:32px;height:32px}}
