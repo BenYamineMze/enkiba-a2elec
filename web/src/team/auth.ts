@@ -1,17 +1,15 @@
 import { deleteAccountData } from './db'
 import { authRequest, HttpError, NetworkError, request, select } from './http'
 import type { Membership, Role, ShopInfo } from './model'
+import { UserError } from './rules'
 import { getSession, patchSession, setSession, type Tokens } from './session'
-
-/** Message à montrer tel quel à l'utilisateur. */
-export class AuthError extends Error {}
 
 const SUSPENDED = "Cette boutique est suspendue. Contactez l'administrateur d'Enkiba."
 
 /** Boutiques accessibles : une boutique suspendue ou supprimée n'est pas renvoyée. */
 export async function fetchMemberships(userId: string, tokens?: Tokens): Promise<Membership[]> {
   const rows = await select<{ shop_id: string; role: Role }>('shop_members', { user_id: `eq.${userId}`, select: 'shop_id,role' }, tokens)
-  if (rows.length === 0) throw new AuthError('Compte non rattaché à une boutique')
+  if (rows.length === 0) throw new UserError('Compte non rattaché à une boutique')
   const shops = await select<ShopInfo>('shops', {
     id: `in.(${rows.map((r) => r.shop_id).join(',')})`,
     deleted_at: 'is.null', suspended_at: 'is.null',
@@ -27,10 +25,10 @@ export async function login(email: string, password: string): Promise<Membership
     const tokens = { access: auth.access_token, refresh: auth.refresh_token }
     const [profile] = await select<{ username: string; lastname: string; email: string | null; active: boolean }>(
       'profiles', { id: `eq.${auth.user.id}`, select: 'username,lastname,email,active' }, tokens)
-    if (!profile) throw new AuthError('Profil introuvable')
-    if (!profile.active) throw new AuthError('Ce compte est désactivé')
+    if (!profile) throw new UserError('Profil introuvable')
+    if (!profile.active) throw new UserError('Ce compte est désactivé')
     const memberships = await fetchMemberships(auth.user.id, tokens)
-    if (memberships.length === 0) throw new AuthError(SUSPENDED)
+    if (memberships.length === 0) throw new UserError(SUSPENDED)
     setSession({
       tokens, userId: auth.user.id, email: profile.email ?? email.trim(),
       firstName: profile.username, lastName: profile.lastname,
@@ -39,11 +37,11 @@ export async function login(email: string, password: string): Promise<Membership
     if (memberships.length === 1) openShop(memberships[0]!)
     return memberships
   } catch (e) {
-    if (e instanceof AuthError) throw e
-    if (e instanceof NetworkError) throw new AuthError('Pas de connexion internet. Elle est nécessaire pour se connecter.')
-    if (e instanceof HttpError && e.status === 400) throw new AuthError('E-mail ou mot de passe incorrect')
-    if (e instanceof HttpError && e.status === 429) throw new AuthError('Trop de tentatives. Réessayez dans quelques minutes.')
-    throw new AuthError('Connexion impossible pour le moment. Réessayez.')
+    if (e instanceof UserError) throw e
+    if (e instanceof NetworkError) throw new UserError('Pas de connexion internet. Elle est nécessaire pour se connecter.')
+    if (e instanceof HttpError && e.status === 400) throw new UserError('E-mail ou mot de passe incorrect')
+    if (e instanceof HttpError && e.status === 429) throw new UserError('Trop de tentatives. Réessayez dans quelques minutes.')
+    throw new UserError('Connexion impossible pour le moment. Réessayez.')
   }
 }
 

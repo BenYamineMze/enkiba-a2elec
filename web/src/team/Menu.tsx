@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { logout } from './auth'
 import { Icon, type IconName } from './icons'
 import { describePending } from './outbox'
+import { hasPin } from './pin'
 import type { Pwa } from './pwa'
 import { patchSession, type Session } from './session'
 import { getTheme, setTheme, THEMES, type Theme } from './theme'
@@ -29,7 +30,9 @@ export function Menu({ session, shop, pwa, onClose }: { session: Session; shop: 
 
   return (
     <Sheet label="Menu utilisateur" onClose={onClose}>
-      {() => <>
+      {(close) => {
+        const go = (hash: string) => () => { close(); location.hash = hash }
+        return <>
         {page === 'menu' && <>
           <header className="who">
             <span className="face">{userInitials(session)}</span>
@@ -38,13 +41,20 @@ export function Menu({ session, shop, pwa, onClose }: { session: Session; shop: 
           </header>
           <h2>Mon compte</h2>
           <ul className="group">
+            <Row icon="person" tone="mint" label="Mon profil" onClick={go('profil')} />
+            <Row icon="lock" tone="sky" label="Code PIN" value={hasPin() ? 'Activé' : 'Désactivé'} onClick={go('pin')} />
             <Row icon="contrast" tone="lav" label="Apparence" value={THEMES[theme]} onClick={() => setPage('theme')} />
             {pwa.install && <Row icon="phone" tone="sky" label="Installer l'app" onClick={() => (pwa.install === 'prompt' ? pwa.runInstall() : setPage('install'))} />}
           </ul>
-          {session.shopCount > 1 && <>
+          {(session.role === 'admin' || session.shopCount > 1 || session.superAdmin) && <>
             <h2>Boutique</h2>
             <ul className="group">
-              <Row icon="swap" tone="sand" label="Changer de boutique" onClick={() => (waiting ? setPage('shop') : patchSession({ shop: null }))} />
+              {session.role === 'admin' && <>
+                <Row icon="store" tone="peach" label="Ma boutique" onClick={go('boutique')} />
+                <Row icon="people" tone="sky" label="Équipe" onClick={go('equipe')} />
+              </>}
+              {session.shopCount > 1 && <Row icon="swap" tone="sand" label="Changer de boutique" onClick={() => (waiting ? setPage('shop') : patchSession({ shop: null }))} />}
+              {session.superAdmin && <Row icon="city" tone="lav" label="Toutes les boutiques" onClick={go('boutiques')} />}
             </ul>
           </>}
           <ul className="group last">
@@ -84,7 +94,8 @@ export function Menu({ session, shop, pwa, onClose }: { session: Session; shop: 
           <button className="btn danger" type="button" onClick={() => void logout()}>Se déconnecter</button>
         </>}
         {page !== 'menu' && <button className="quiet" type="button" onClick={() => setPage('menu')}>Retour</button>}
-      </>}
+        </>
+      }}
     </Sheet>
   )
 }
