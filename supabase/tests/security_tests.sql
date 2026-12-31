@@ -386,6 +386,18 @@ begin
   end;
   update public.shops set storefront_online = true where id = v_shop_a;
 
+  -- Position du magasin : l'admin la pose, entière et possible
+  begin
+    update public.shops set geo_lat = -11.70216, geo_lng = 43.25506 where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'location' = '{"lat": -11.70216, "lng": 43.25506}'::jsonb then ok := ok + 1; else failures := failures || 'position absente du site'; end if;
+  exception when others then failures := failures || ('admin pose la position : ' || sqlerrm);
+  end;
+  begin
+    update public.shops set geo_lat = null where id = v_shop_a;
+    failures := failures || 'position à moitié remplie';
+  exception when check_violation then ok := ok + 1;
+  end;
+
   -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
   begin
     insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
@@ -417,7 +429,7 @@ begin
   execute 'set local role anon';
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
-  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'hours', 'name', 'phone', 'slug', 'title']
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'hours', 'location', 'name', 'phone', 'slug', 'title']
      and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;

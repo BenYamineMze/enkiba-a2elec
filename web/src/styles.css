@@ -114,6 +114,9 @@ select{height:46px;border:0;border-radius:16px;background:#fff;padding:0 40px 0 
 
 footer{background:var(--deep);color:#fff;margin:clamp(72px,9vw,136px) 12px 12px;border-radius:44px;overflow:hidden}
 footer .cols{display:grid;grid-template-columns:1.500fr 1fr 1fr;gap:40px;padding:clamp(40px,6vw,84px) clamp(24px,5vw,76px) 20px}
+footer .map{position:relative;display:block;width:220px;height:88px;margin-top:20px;border-radius:20px;overflow:hidden}.map>svg{display:block;width:100%;height:100%}
+.map span{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:6px;background:#fff;color:var(--deep);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700}.map span svg{width:14px;height:14px}
+footer .map:hover{text-decoration:none}.map:hover span{background:var(--green)}
 footer h3{font-size:16px;margin-bottom:10px}footer p,footer li{color:#b9d6c9}
 .word{font-size:clamp(110px,31vw,480px);line-height:.72;letter-spacing:-.085em;font-weight:800;color:#124d34;text-align:center;margin:clamp(30px,5vw,70px) 0 -.050em;user-select:none}
 .by{position:relative;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;background:#07301f;padding:20px clamp(24px,5vw,76px);font-size:14px;color:#b9d6c9}
@@ -166,7 +169,7 @@ dialog::backdrop{background:#04170fb3}
  .card{border-radius:26px;padding:7px}.card .pic{border-radius:20px}.card .txt{padding:10px 7px 6px}.card h3{font-size:15px}
  .card strong{font-size:17px}.tag{left:14px;top:14px}
  .job{grid-template-columns:minmax(0,1fr);border-radius:32px}.job .l{padding:36px 24px 0}.job .r{min-height:360px}
- footer{margin:72px 8px 100px;border-radius:32px}footer .cols{grid-template-columns:minmax(0,1fr);gap:26px}
+ footer{margin:72px 8px 100px;border-radius:32px}footer .cols{grid-template-columns:minmax(0,1fr);gap:26px}.here{display:contents}footer .map{order:1;margin-top:0}
  .sheet{grid-template-columns:minmax(0,1fr)}.sheet .pic svg{width:min(230px,66%)}.sheet .d{padding:14px 14px 12px}
  .stock{margin-bottom:22px}
  .dock{position:fixed;inset:auto 12px 12px;z-index:6;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;background:#fff;border-radius:26px;padding:7px 6px;box-shadow:0 18px 40px -12px #0b3b2759,0 0 0 1px #0b3b270d}

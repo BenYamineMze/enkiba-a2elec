@@ -1,4 +1,5 @@
 import { supabase } from './config'
+import type { Place } from './format'
 
 export interface Shop {
   name: string
@@ -7,6 +8,8 @@ export interface Shop {
   address: string
   phone: string
   hours: string
+  /** Position du magasin ; null : pas renseignée. */
+  location?: Place | null
 }
 
 export interface Product {
