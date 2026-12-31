@@ -432,6 +432,23 @@ begin
     end;
   end loop;
 
+  -- Réseaux sociaux : seuls les liens renseignés sortent, et chacun mène bien sur son réseau
+  begin
+    if public.storefront(v_slug) -> 'shop' -> 'socials' = '{}'::jsonb then ok := ok + 1; else failures := failures || 'réseaux vides'; end if;
+    update public.shops set social_tiktok = 'https://www.tiktok.com/@essai', social_facebook = 'https://www.facebook.com/profile.php?id=123' where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'socials' = '{"tiktok": "https://www.tiktok.com/@essai", "facebook": "https://www.facebook.com/profile.php?id=123"}'::jsonb then ok := ok + 1; else failures := failures || ('réseaux publics : ' || coalesce((public.storefront(v_slug) -> 'shop' -> 'socials')::text, 'null')); end if;
+  exception when others then failures := failures || ('admin règle les réseaux : ' || sqlerrm);
+  end;
+  for v_n in 1..6 loop
+    begin
+      update public.shops set social_facebook = (array[
+        'javascript:alert(1)', 'http://www.facebook.com/essai', 'https://www.facebook.com.exemple.com/essai',
+        'https://www.facebook.com/l.php?u=https://exemple.com', 'https://www.tiktok.com/@essai', ''])[v_n] where id = v_shop_a;
+      failures := failures || ('lien de réseau accepté, cas ' || v_n);
+    exception when check_violation then ok := ok + 1;
+    end;
+  end loop;
+
   -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
   begin
     insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
@@ -463,7 +480,7 @@ begin
   execute 'set local role anon';
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
-  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'title']
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'socials', 'title']
      and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;

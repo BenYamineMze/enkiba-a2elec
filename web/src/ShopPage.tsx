@@ -14,6 +14,8 @@ import { ProductSheet } from './ProductSheet'
 import { Hero } from './Hero'
 import { House } from './House'
 import { Icon } from './Icon'
+import { aislePhotos } from './photos'
+import { Social } from './Social'
 
 const PAGE = 24
 
@@ -215,17 +217,18 @@ const SPAN = { big: 'tile big', 1: 'tile', 2: 'tile w2', 4: 'tile w4' } as const
 
 function Aisles({ cats, onPick }: { cats: Category[]; onPick: (name: string) => void }) {
   const spans = mosaic(cats.length)
+  const photos = aislePhotos(cats.map((c) => c.name))
   return (
     <section id="rayons" className="wrap">
       <div className="head"><h2>Choisissez votre rayon</h2></div>
       <div className="bento">
-        {cats.map((c, i) => (
-          <button key={c.name} type="button" className={SPAN[spans[i]!]} style={{ background: c.tint.bg, color: c.tint.ink }} onClick={() => onPick(c.name)}>
+        {cats.map((c, i) => { const photo = photos[i]; return (
+          <button key={c.name} type="button" className={photo ? `${SPAN[spans[i]!]} real` : SPAN[spans[i]!]} style={photo ? undefined : { background: c.tint.bg, color: c.tint.ink }} onClick={() => onPick(c.name)}>
             <h3>{c.name}</h3>
             <small>{c.count} article{c.count > 1 ? 's' : ''}, dès {formatPrice(c.from)}&nbsp;KMF</small>
-            <Drawing art={c.art} />
+            {photo ? <img className={photo.shifted && 'shifted'} style={photo.shifted ? { objectPosition: `0 ${photo.shifted}` } : undefined} src={photo.src} alt="" loading="lazy" /> : <Drawing art={c.art} />}
           </button>
-        ))}
+        ) })}
       </div>
     </section>
   )
@@ -284,6 +287,7 @@ function Contact({ shop }: { shop: Shop }) {
         )}
         {shop.hours && <div><h3>Horaires</h3><p>{shop.hours}</p></div>}
       </div>
+      <Social shop={shop} />
       <div className="word" aria-hidden="true" style={{ fontSize: `clamp(56px, ${Math.min(31, 178 / Math.max(shop.name.length, 1)).toFixed(1)}vw, 480px)` }}>{shop.name}</div>
       <div className="by"><span><img src="/favicon.svg" width="26" height="26" alt="" />Boutique gérée avec Enkiba</span><Credits /></div>
     </footer>
@@ -314,7 +318,7 @@ const CREDITS = [
 const Credits = () => (
   <details className="credits">
     <summary>Crédits photo</summary>
-    <p>Certaines photos d'articles viennent de Wikimedia Commons. Elles ont été recadrées, réduites et parfois éclaircies.</p>
+    <p>Certaines photos d'articles viennent de Wikimedia Commons. Elles ont été recadrées, réduites et parfois éclaircies. Les photos de l'accueil et des rayons viennent d'Unsplash.</p>
     <ul>
       {CREDITS.map((c) => (
         <li key={c.file}><a href={COMMONS + c.file} target="_blank" rel="noopener">{c.what}</a>, {c.by}, <a href={c.terms} target="_blank" rel="noopener">{c.license}</a></li>

@@ -14,6 +14,8 @@ export interface Shop {
   announcements?: string[]
   /** Maison interactive réglée par la boutique (voir readHouse) ; null : celle d'origine. */
   house?: unknown
+  /** Pages de la boutique, seulement celles renseignées. */
+  socials?: Partial<Record<'tiktok' | 'facebook' | 'instagram', string>>
 }
 
 export interface Product {
