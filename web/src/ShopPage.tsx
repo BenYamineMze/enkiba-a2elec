@@ -258,7 +258,8 @@ const COMMONS = 'https://commons.wikimedia.org/wiki/File:'
 /** Photos d'articles prises sur Wikimedia Commons, dont la licence demande de citer l'auteur. */
 const CREDITS = [
   { what: 'Disjoncteur', by: 'Ezodil', file: '885555054_w640_h640_avtomaticheskij-vyklyuchatel-ekf.jpg', license: 'CC BY-SA 4.0', terms: BY_SA },
-  { what: 'Borne Wago', by: 'Lucasbosch', file: 'Wago_221-413_splicing_connector_with_stranded_wire.jpg', license: 'CC BY-SA 4.0', terms: BY_SA },
+  { what: 'Bornes Wago 3 et 8 entrées', by: 'Widar23', file: 'Wagos.jpg', license: 'CC BY-SA 4.0', terms: BY_SA },
+  { what: 'Bornes Wago 2, 4 et 5 entrées', by: 'Dmitry G', file: 'WAGO_2273-200C.JPG', license: 'CC BY-SA 3.0', terms: 'https://creativecommons.org/licenses/by-sa/3.0/deed.fr' },
   { what: 'Chevilles', by: 'Retama', file: 'Tacos_material_macizo.JPG', license: 'CC BY-SA 4.0', terms: BY_SA },
   { what: 'Prise RJ45', by: 'www.heimnetzwerke.net', file: 'Network_socket_with_two_RJ45_sockets_(CAT6).jpg', license: 'CC BY 4.0', terms: 'https://creativecommons.org/licenses/by/4.0/deed.fr' },
 ]
@@ -266,7 +267,7 @@ const CREDITS = [
 const Credits = () => (
   <details className="credits">
     <summary>Crédits photo</summary>
-    <p>Certaines photos d'articles viennent de Wikimedia Commons. Elles ont été recadrées et réduites.</p>
+    <p>Certaines photos d'articles viennent de Wikimedia Commons. Elles ont été recadrées, réduites et parfois éclaircies.</p>
     <ul>
       {CREDITS.map((c) => (
         <li key={c.file}><a href={COMMONS + c.file} target="_blank" rel="noopener">{c.what}</a>, {c.by}, <a href={c.terms} target="_blank" rel="noopener">{c.license}</a></li>
