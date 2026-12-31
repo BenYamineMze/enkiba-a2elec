@@ -28,6 +28,7 @@ npm run build                          # version de production, base de prod
 ```
 
 Deux entrées : la page publique de chaque boutique (`/a2elec`) et l'app de l'équipe (`/app/`, PWA installable, `web/src/team`).
+Ventes, retours et messages passent par une file d'envoi (`outbox.ts`) : écrits sur l'appareil d'abord, envoyés dans l'ordre, sans doublon.
 L'app de l'équipe garde une copie de la boutique sur l'appareil (IndexedDB) et s'ouvre sans réseau (service worker, build seulement).
 
 En ligne (provisoire, VPS partagé) : https://enkiba.vps125300.serveur-vps.net. Mise à jour depuis `develop` :
