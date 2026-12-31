@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Product, Shop, Storefront } from './api'
 import { artFor } from './art'
 import {
-  categories, categoryOf, changeQuantity, listLines, listMessage, mosaic, search, tintFor, total,
+  categories, changeQuantity, listLines, listMessage, mosaic, search, tintFor, total,
   type Category, type Line, type List, type Sort,
 } from './catalog'
 import { entries, families, sizes, type Family } from './families'
 import { directionsLink, formatPrice, initials, whatsappLink, whatsappNumber } from './format'
 import { Drawing } from './Drawing'
 import { Picture } from './Picture'
+import { Pick } from './Pick'
+import { ProductSheet } from './ProductSheet'
 import { Hero } from './Hero'
 import { House } from './House'
 import { Icon } from './Icon'
@@ -150,18 +152,7 @@ export function ShopPage({ shop, products }: Storefront) {
       {opened && (
         <Modal label={opened.name} onClose={() => setOpened(null)}>
           {(close) => (
-            <div className="sheet">
-              <div className="pic" style={{ background: tintOf(opened).bg }}>{drawingOf(opened)}</div>
-              <div className="d">
-                <span className="kind" style={{ background: tintOf(opened).bg, color: tintOf(opened).ink }}>{categoryOf(opened)}</span>
-                <h2>{opened.name}</h2>
-                <p className="price">{formatPrice(opened.price)}<small>KMF</small></p>
-                {opened.available !== null && <p className={opened.available ? 'stock gap' : 'stock gap no'}>{opened.available ? 'Disponible au magasin' : 'En rupture pour le moment'}</p>}
-                {opened.description && <p className="about">{opened.description}</p>}
-                <button className="btn" type="button" onClick={() => { change(opened.id, 1); close() }}><Icon name="plus" />Ajouter à ma liste</button>
-                <a className="ask" target="_blank" rel="noopener" href={whatsappLink(shop.phone, `Bonjour, une question sur l'article « ${opened.name} » :`)}>Poser une question sur WhatsApp</a>
-              </div>
-            </div>
+            <ProductSheet key={opened.id} product={opened} products={products} shop={shop} list={list} change={change} onOpen={setOpened} onList={() => { close(); setFamily(null); setListOpen(true) }} onDone={close} />
           )}
         </Modal>
       )}
@@ -171,25 +162,6 @@ export function ShopPage({ shop, products }: Storefront) {
         </Modal>
       )}
     </>
-  )
-}
-
-/** Dans le coin découpé de l'image : un sac discret, puis « − 2 + » une fois l'article choisi. */
-function Pick({ name, quantity, onChange }: { name: string; quantity: number; onChange: (delta: number) => void }) {
-  const chosen = quantity > 0
-  return (
-    <div className={chosen ? 'pick on' : 'pick'}>
-      <div className="pill">
-        {chosen && <>
-          <button type="button" aria-label={`Retirer un ${name}`} onClick={() => onChange(-1)}><Icon name="minus" /></button>
-          <span aria-live="polite">{quantity}</span>
-        </>}
-        {/* Même bouton dans les deux états : le clavier garde sa place */}
-        <button type="button" aria-label={chosen ? `Ajouter un ${name}` : `Ajouter ${name} à ma liste`} onClick={() => onChange(1)}>
-          <Icon name={chosen ? 'plus' : 'bag'} />
-        </button>
-      </div>
-    </div>
   )
 }
 

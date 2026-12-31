@@ -9,8 +9,8 @@ interface Plan { id: RoomId; chip: string; title: string; text: string; needs: R
 export interface Need { name: string; options: { product: Product; label: string }[] }
 export interface Room extends Omit<Plan, 'needs'> { needs: Need[] }
 
-const POT = [/^boite d.encastrement simple/, /^boite d.encastrement/, /^pot\b/]
-const breaker = (amps: number) => new RegExp(`^disjoncteur (?!diff).*\\b${amps} ?a\\b`)
+export const POT = [/^boite d.encastrement simple/, /^boite d.encastrement/, /^pot\b/]
+export const breaker = (amps: number) => new RegExp(`^disjoncteur (?!diff).*\\b${amps} ?a\\b`)
 
 /**
  * Noms sans accents ni majuscules. Pour chaque besoin, le premier motif qui trouve quelque chose l'emporte.
@@ -44,21 +44,23 @@ function toNeed(products: Product[]): Need {
   }
 }
 
+/** Pour chaque besoin, les articles du premier motif qui trouve quelque chose. */
+export function findNeeds(products: Product[], needs: RegExp[][]): Need[] {
+  const named = products.map((product) => ({ product, name: normalize(product.name.trim()) }))
+  return needs.flatMap((patterns) => {
+    for (const pattern of patterns) {
+      const found = named.filter((n) => pattern.test(n.name)).map((n) => n.product)
+      // En rupture seulement s'il n'y a rien d'autre
+      const ready = found.filter((p) => p.available !== false)
+      if (found.length) return [toNeed(ready.length ? ready : found)]
+    }
+    return []
+  })
+}
+
 /** Pièces utiles pour ce catalogue ; vide : la boutique ne vend pas de quoi équiper une maison. */
 export function rooms(products: Product[]): Room[] {
-  const named = products.map((product) => ({ product, name: normalize(product.name.trim()) }))
-  const useful = PLANS.map(({ needs, ...plan }) => ({
-    ...plan,
-    needs: needs.flatMap((patterns) => {
-      for (const pattern of patterns) {
-        const found = named.filter((n) => pattern.test(n.name)).map((n) => n.product)
-        // En rupture seulement s'il n'y a rien d'autre
-        const ready = found.filter((p) => p.available !== false)
-        if (found.length) return [toNeed(ready.length ? ready : found)]
-      }
-      return []
-    }),
-  })).filter((room) => room.needs.length > 1)
+  const useful = PLANS.map(({ needs, ...plan }) => ({ ...plan, needs: findNeeds(products, needs) })).filter((room) => room.needs.length > 1)
   return useful.length > 1 ? useful : []
 }
 
