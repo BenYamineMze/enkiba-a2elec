@@ -1,7 +1,9 @@
-import { currentPlace, parsePlace, placeText } from './location'
 import { useState } from 'react'
 import { loadStorefront, saveShop, saveStorefront, shopForm, type Storefront as Row } from './admin'
+import { cleanNews, isOver, MAX_NEWS, MAX_TEXT, type Announcement } from './announcements'
+import { localDay } from './figures'
 import { Icon } from './icons'
+import { currentPlace, parsePlace, placeText } from './location'
 import type { ShopInfo } from './model'
 import { cleanPhone, phoneAdvice, type ShopForm } from './rules'
 import { patchSession } from './session'
@@ -41,6 +43,25 @@ export const Storefront = ({ shopId, onSaved }: { shopId: string; onSaved: (mess
   <Remote load={() => loadStorefront(shopId)}>{(row) => <StorefrontForm shopId={shopId} initial={row} onSaved={onSaved} />}</Remote>
 </>
 
+function NewsFields({ news, onChange }: { news: Announcement[]; onChange: (news: Announcement[]) => void }) {
+  const today = localDay(new Date())
+  const change = (i: number, part: Partial<Announcement>) => onChange(news.map((a, n) => (n === i ? { ...a, ...part } : a)))
+  return (
+    <fieldset className="news">
+      <legend>Annonces</legend>
+      <small>Affichées une par une en haut du site, pour tous les visiteurs. Par exemple « Arrivage de câbles 2,5 mm² ».</small>
+      {news.map((a, i) => (
+        <div key={i} className="group">
+          <Field label={`Annonce ${i + 1}`} maxLength={MAX_TEXT} value={a.text} onChange={(text) => change(i, { text })} />
+          <Field label="Dernier jour (facultatif)" type="date" value={a.until ?? ''} onChange={(until) => change(i, { until: until || null })} hint={isOver(a, today) ? "Terminée : elle n'est plus affichée." : undefined} />
+          <button className="link" type="button" onClick={() => onChange(news.filter((_, n) => n !== i))}>Retirer l'annonce {i + 1}</button>
+        </div>
+      ))}
+      {news.length < MAX_NEWS && <button className="quiet" type="button" onClick={() => onChange([...news, { text: '', until: null }])}>Ajouter une annonce</button>}
+    </fieldset>
+  )
+}
+
 /** Position en cours de saisie ; null tant qu'elle n'est pas complète. */
 const readable = (text: string) => { try { return parsePlace(text) } catch { return null } }
 
@@ -49,13 +70,14 @@ function StorefrontForm({ shopId, initial, onSaved }: { shopId: string; initial:
   const [form, setForm] = useState({
     online: row.storefront_online, title: row.storefront_title ?? '', hours: row.opening_hours ?? '', showStock: row.storefront_show_stock,
     place: placeText(row.geo_lat !== null && row.geo_lng !== null ? { lat: row.geo_lat, lng: row.geo_lng } : null),
+    news: row.announcements,
   })
   const task = useTask()
   const advice = phoneAdvice(row.phone)
   const place = readable(form.place)
   const url = `${location.origin}/${row.slug}`
   const save = () => void task.run(async () => {
-    setRow(await saveStorefront(shopId, { ...form, place: parsePlace(form.place) }))
+    setRow(await saveStorefront(shopId, { ...form, place: parsePlace(form.place), news: cleanNews(form.news) }))
     onSaved(form.online ? 'Enregistré : le site est en ligne' : 'Enregistré : le site est hors ligne')
   })
   const locating = useTask()
@@ -88,6 +110,7 @@ function StorefrontForm({ shopId, initial, onSaved }: { shopId: string; initial:
       )}
       {advice && <p className="notice" role="status">{advice}</p>}
       <Field label="Grand titre" maxLength={60} value={form.title} onChange={(title) => setForm({ ...form, title })} hint="Par exemple « Tout pour l'électricité ». Vide : « Bienvenue chez » et le nom de la boutique." />
+      <NewsFields news={form.news} onChange={(news) => setForm({ ...form, news })} />
       <label>Horaires
         <textarea rows={3} maxLength={300} value={form.hours} placeholder={'Lundi au samedi : 8 h à 17 h'} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
       </label>

@@ -10,6 +10,8 @@ export interface Shop {
   hours: string
   /** Position du magasin ; null : pas renseignée. */
   location?: Place | null
+  /** Messages en cours, dans l'ordre choisi. */
+  announcements?: string[]
 }
 
 export interface Product {

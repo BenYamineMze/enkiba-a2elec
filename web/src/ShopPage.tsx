@@ -58,6 +58,7 @@ export function ShopPage({ shop, products }: Storefront) {
     <>
       <Hero
         title={shop.title || `Bienvenue chez ${shop.name}`}
+        news={shop.announcements ?? []}
         query={query}
         onQuery={(q) => { setQuery(q); setCategory(''); setShown(PAGE) }}
         onSearch={() => scrollTo('articles')}
@@ -190,7 +191,6 @@ function Aisles({ cats, onPick }: { cats: Category[]; onPick: (name: string) => 
             <h3>{c.name}</h3>
             <small>{c.count} article{c.count > 1 ? 's' : ''}, dès {formatPrice(c.from)}&nbsp;KMF</small>
             <Drawing art={c.art} />
-            <span className="go"><Icon name="arrow" /></span>
           </button>
         ))}
       </div>

@@ -398,6 +398,22 @@ begin
   exception when check_violation then ok := ok + 1;
   end;
 
+  -- Annonces : celles qui sont finies ne sortent pas, et la forme est contrôlée
+  begin
+    update public.shops set announcements = '[{"text": "En cours", "until": null}, {"text": "Finie", "until": "2020-01-01"}, {"text": "Plus tard", "until": "2999-12-31"}]' where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'announcements' = '["En cours", "Plus tard"]'::jsonb then ok := ok + 1; else failures := failures || ('annonces publiques : ' || coalesce((public.storefront(v_slug) -> 'shop' -> 'announcements')::text, 'null')); end if;
+  exception when others then failures := failures || ('admin écrit les annonces : ' || sqlerrm);
+  end;
+  for v_n in 1..6 loop
+    begin
+      update public.shops set announcements = (array[
+        '{"text": "a"}', '[{"text": ""}]', '[{"text": 5}]', '[{"until": null}]', '[{"text": "a", "until": "demain"}]',
+        jsonb_build_array(jsonb_build_object('text', repeat('a', 81)))::text])[v_n]::jsonb where id = v_shop_a;
+      failures := failures || ('annonce mal formée acceptée, cas ' || v_n);
+    exception when check_violation then ok := ok + 1;
+    end;
+  end loop;
+
   -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
   begin
     insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
@@ -429,7 +445,7 @@ begin
   execute 'set local role anon';
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
-  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'hours', 'location', 'name', 'phone', 'slug', 'title']
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'location', 'name', 'phone', 'slug', 'title']
      and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;
