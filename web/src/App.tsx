@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchShops, fetchStorefront, type Shop, type Storefront } from './api'
 import { initials } from './format'
-import { Gradients } from './Hero'
+import { Gradients } from './Drawing'
 import { ShopPage } from './ShopPage'
 
 type Load<T> = { state: 'loading' } | { state: 'error' } | { state: 'ready'; value: T }

@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { logout } from './auth'
 import { Icon, type IconName } from './icons'
+import { describePending } from './outbox'
 import type { Pwa } from './pwa'
 import { patchSession, type Session } from './session'
 import { getTheme, setTheme, THEMES, type Theme } from './theme'
+import { Sheet } from './ui'
+import type { ShopState } from './useShop'
 import { fullName, userInitials } from './user'
 
 const Row = ({ icon, tone, label, value, onClick }: { icon: IconName; tone: string; label: string; value?: string; onClick: () => void }) => (
@@ -18,17 +21,15 @@ const Row = ({ icon, tone, label, value, onClick }: { icon: IconName; tone: stri
 )
 
 /** Menu de l'avatar : panneau qui monte du bas, comme dans l'app Android. */
-export function Menu({ session, pwa, onClose }: { session: Session; pwa: Pwa; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [page, setPage] = useState<'menu' | 'theme' | 'install' | 'logout'>('menu')
+export function Menu({ session, shop, pwa, onClose }: { session: Session; shop: ShopState; pwa: Pwa; onClose: () => void }) {
+  const [page, setPage] = useState<'menu' | 'theme' | 'install' | 'logout' | 'shop'>('menu')
   const [theme, choose] = useState<Theme>(getTheme)
-  useEffect(() => { dialog.current?.showModal() }, [])
-  const close = () => dialog.current?.close()
+  const waiting = shop.pending.length > 0
+  const refused = shop.pending.some((e) => e.error)
 
   return (
-    <dialog ref={dialog} className="sheet" aria-label="Menu utilisateur" onClose={onClose} onClick={(e) => { if (e.target === dialog.current) close() }}>
-      <div className="inside">
-        <button className="x" type="button" aria-label="Fermer" onClick={close}><Icon name="close" size={20} /></button>
+    <Sheet label="Menu utilisateur" onClose={onClose}>
+      {() => <>
         {page === 'menu' && <>
           <header className="who">
             <span className="face">{userInitials(session)}</span>
@@ -43,7 +44,7 @@ export function Menu({ session, pwa, onClose }: { session: Session; pwa: Pwa; on
           {session.shopCount > 1 && <>
             <h2>Boutique</h2>
             <ul className="group">
-              <Row icon="swap" tone="sand" label="Changer de boutique" onClick={() => patchSession({ shop: null })} />
+              <Row icon="swap" tone="sand" label="Changer de boutique" onClick={() => (waiting ? setPage('shop') : patchSession({ shop: null }))} />
             </ul>
           </>}
           <ul className="group last">
@@ -64,14 +65,27 @@ export function Menu({ session, pwa, onClose }: { session: Session; pwa: Pwa; on
           </fieldset>
         </>}
         {page === 'install' && <InstallSteps />}
-        {page === 'logout' && <>
+        {(page === 'logout' || page === 'shop') && waiting && <>
+          <h1>{refused ? 'Des écritures ont été refusées' : 'Un instant, tout n\'est pas envoyé'}</h1>
+          <p>
+            {refused ? 'Le serveur n\'a pas accepté : ' : 'À envoyer avant de quitter la boutique : '}{describePending(shop.pending)}.
+            {shop.sync === 'offline' && ' Connectez cet appareil à internet, puis réessayez.'}
+          </p>
+          <button className="btn" type="button" disabled={shop.sync === 'syncing'} onClick={shop.refresh}>{shop.sync === 'syncing' ? 'Envoi en cours…' : 'Envoyer maintenant'}</button>
+          {refused && page === 'logout' && <button className="quiet" type="button" onClick={() => void logout()}>Se déconnecter et les garder ici</button>}
+        </>}
+        {page === 'shop' && !waiting && <>
+          <h1>Tout est envoyé</h1>
+          <button className="btn" type="button" onClick={() => patchSession({ shop: null })}>Changer de boutique</button>
+        </>}
+        {page === 'logout' && !waiting && <>
           <h1>Se déconnecter ?</h1>
           <p>Les données de la boutique seront retirées de cet appareil. Il faudra internet pour vous reconnecter.</p>
           <button className="btn danger" type="button" onClick={() => void logout()}>Se déconnecter</button>
         </>}
         {page !== 'menu' && <button className="quiet" type="button" onClick={() => setPage('menu')}>Retour</button>}
-      </div>
-    </dialog>
+      </>}
+    </Sheet>
   )
 }
 

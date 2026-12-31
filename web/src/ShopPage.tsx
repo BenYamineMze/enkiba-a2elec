@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Product, Shop, Storefront } from './api'
-import { artFor, type Art } from './art'
+import { artFor } from './art'
 import {
   categories, categoryOf, changeQuantity, listLines, listMessage, mosaic, search, tintFor, total,
   type Category, type Line, type List, type Sort,
 } from './catalog'
 import { formatPrice, initials, whatsappLink, whatsappNumber } from './format'
+import { Drawing } from './Drawing'
 import { Hero } from './Hero'
 import { Icon } from './Icon'
 
 const PAGE = 24
 
-const Drawing = ({ art }: { art: Art }) => (
-  // SVG construit par art.ts, sans aucun texte venant de la base
-  <svg viewBox="0 0 200 200" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art.svg }} />
-)
 const tintOf = (p: Product) => tintFor(artFor(p.name, p.category))
 const drawingOf = (p: Product) => <Drawing art={artFor(p.name, p.category)} />
 

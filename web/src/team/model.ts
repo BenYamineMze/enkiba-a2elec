@@ -62,6 +62,8 @@ export interface Quote extends Row {
   created_at: string
 }
 
+export interface ChatMessage extends Row { sender_id: string; body: string; created_at: string }
+
 export interface Tables {
   products: Product
   clients: Client
@@ -70,9 +72,12 @@ export interface Tables {
   sale_returns: SaleReturn
   quotes: Quote
   quote_items: QuoteItem
+  chat_messages: ChatMessage
 }
 export type TableName = keyof Tables
 
 export interface ShopInfo { id: string; name: string; address: string | null; phone: string | null; email: string | null }
+export interface Person { username: string; lastname: string }
+export type People = Record<string, Person>
 export type Role = 'admin' | 'seller'
 export interface Membership { shop: ShopInfo; role: Role }

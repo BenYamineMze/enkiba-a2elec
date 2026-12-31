@@ -1,4 +1,4 @@
-import { deleteShopData } from './db'
+import { deleteAccountData } from './db'
 import { authRequest, HttpError, NetworkError, request, select } from './http'
 import type { Membership, Role, ShopInfo } from './model'
 import { getSession, patchSession, setSession, type Tokens } from './session'
@@ -49,12 +49,12 @@ export async function login(email: string, password: string): Promise<Membership
 
 export const openShop = ({ shop, role }: Membership) => patchSession({ shop, role })
 
-/** Déconnexion : les données de la boutique quittent l'appareil, la session du serveur est fermée. */
+/** Déconnexion : les données quittent l'appareil (sauf ce qui reste à envoyer), la session du serveur est fermée. */
 export async function logout() {
   const session = getSession()
   if (!session) return
   // Sans réseau, le serveur garde la session jusqu'à son expiration ; l'appareil, lui, l'oublie
   await request('auth/v1/logout?scope=local', { method: 'POST' }).catch(() => undefined)
   setSession(null)
-  if (session.shop) await deleteShopData(session.userId, session.shop.id).catch(() => undefined)
+  await deleteAccountData(session.userId).catch(() => undefined)
 }
