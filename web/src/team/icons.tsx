@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react'
+
+const s = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+const f = { fill: 'currentColor', stroke: 'currentColor', strokeWidth: 0.8, strokeLinejoin: 'round' } as const
+
+/** Mêmes idées que dans l'app Android : maison, carton, ticket, graphique, caddie, caisse, portefeuille. */
+const ICONS = {
+  home: <path {...s} d="M4 10.8 12 4l8 6.800V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1z" />,
+  homeFull: <path {...f} d="M4 10.8 12 4l8 6.800V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1z" />,
+  box: <path {...s} d="M12 2.800 20.200 7.400v9.200L12 21.200l-8.200-4.600V7.400zM3.800 7.400 12 12l8.200-4.600M12 12v9.200" />,
+  boxFull: <path {...f} d="M12 2l8.600 4.800-8.600 4.800-8.600-4.800zM2.800 8.500l8.300 4.700V22l-8.300-4.700zM21.200 8.500l-8.300 4.700V22l8.300-4.700z" />,
+  boxAlert: <><path {...f} d="M12 2l8.600 4.800-8.600 4.800-8.600-4.800zM2.800 8.500l8.300 4.700V22l-8.300-4.700z" /><path {...s} strokeWidth={2.7} d="M17.200 12.600v4.800M17.200 21.200v.1" /></>,
+  receipt: <path {...s} d="M6 3h12v18l-2.400-1.600L13.200 21 12 20l-1.200 1-2.400-1.600L6 21zM9.500 8h5M9.500 12h5" />,
+  receiptFull: <><path {...f} d="M6 3h12v18l-2.400-1.600L13.200 21 12 20l-1.200 1-2.400-1.600L6 21z" /><path {...s} stroke="var(--pill)" d="M9.500 8h5M9.500 12h5" /></>,
+  chart: <path {...s} d="M4 4h16v16H4zM8.500 16v-4M12 16V8M15.500 16v-2.500" />,
+  chartFull: <><path {...f} d="M4 4h16v16H4z" /><path {...s} stroke="var(--pill)" d="M8.500 16v-4M12 16V8M15.500 16v-2.500" /></>,
+  cart: <><path {...s} d="M2.500 3.500h2.300l2.600 11h10l2-6.500" /><path {...s} d="M13 3v6M10 6h6" /><circle {...f} cx="8.800" cy="19" r="1.500" /><circle {...f} cx="16.300" cy="19" r="1.500" /></>,
+  till: <><path {...f} d="M4 14h16v6H4z" /><path {...s} d="M6 14V9h12v5M9 9V4.500h6V9" /><path {...s} stroke="var(--on)" d="M10 17h4" /></>,
+  quote: <><path {...f} d="M6 3h8l4 4v14H6z" /><path {...s} strokeWidth={1.800} stroke="var(--on)" d="M9 11h6M9 14.500h6M9 18h3" /></>,
+  wallet: <><path {...f} d="M4 6.500h14.500V19H4z" /><path {...s} d="M4 6.500 15.500 3.500v3" /><path {...f} stroke="var(--on)" strokeWidth={1.500} d="M13.500 10.500H21v4.500h-7.500z" /></>,
+  cash: <><path {...f} d="M3 7h18v10H3z" /><circle cx="12" cy="12" r="2.600" fill="var(--on)" /></>,
+  bank: <path {...f} d="M12 3.500 21 8.500H3zM5 10.500h2.500V17H5zM10.800 10.500h2.500V17h-2.500zM16.500 10.500H19V17h-2.500zM3.500 18.500h17v2h-17z" />,
+  sync: <path {...s} d="M19.500 9.500A8 8 0 0 0 5.300 7.700L4 9.200M4 4.500v4.700h4.700M4.500 14.500a8 8 0 0 0 14.200 1.800l1.300-1.500M20 19.500v-4.700h-4.700" />,
+  contrast: <><circle {...s} cx="12" cy="12" r="8.500" /><path fill="currentColor" d="M12 3.500a8.500 8.500 0 0 1 0 17z" /></>,
+  swap: <path {...s} d="M4 8.500h15M15.500 5 19 8.500 15.500 12M20 15.500H5M8.500 12 5 15.500 8.500 19" />,
+  phone: <><path {...s} d="M7 2.800h10v18.400H7z" /><path {...s} d="M12 7v6.500M9.500 11 12 13.500 14.500 11" /></>,
+  logout: <path {...s} d="M10 4H5v16h5M14.500 8l4 4-4 4M18 12H9.500" />,
+  chevron: <path {...s} d="m9.500 6 6 6-6 6" />,
+  store: <path {...f} d="M4 4h16l1 5.500a2.500 2.500 0 0 1-4.500 1.300 2.800 2.800 0 0 1-4.500 0 2.800 2.800 0 0 1-4.500 0A2.500 2.500 0 0 1 3 9.500zM5 13.500h14V20H5z" />,
+  close: <path {...s} d="m6 6 12 12M18 6 6 18" />,
+  share: <path {...s} d="M12 14V3.500M8.500 6.500 12 3l3.500 3.500M7.500 10H5.500v11h13V10h-2" />,
+} satisfies Record<string, ReactNode>
+
+export type IconName = keyof typeof ICONS
+
+export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">{ICONS[name]}</svg>
+)
