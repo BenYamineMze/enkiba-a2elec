@@ -1,6 +1,6 @@
 import { cartTotal, lineTotal, money, type CartLine } from './cart'
-import type { ChatMessage, Client, Product, Quote, QuoteItem, Sale, SaleItem, SaleReturn, TableName, Tables } from './model'
-import { defaultValidity } from './quotes'
+import type { ChatMessage, Client, InventoryCount, InventorySession, Product, ProductCost, Quote, QuoteItem, Sale, SaleItem, SaleReturn, TableName, Tables } from './model'
+import { defaultValidity, quoteRef } from './quotes'
 
 // File d'envoi : tout ce qui est écrit sur l'appareil y entre d'abord, avec ou sans réseau.
 
@@ -11,6 +11,8 @@ export interface Send {
   body: unknown
   /** Journal : son refus ne doit pas faire croire que la vente est refusée. */
   optional?: true
+  /** PATCH qui doit toucher une ligne : aucune ligne veut dire que le serveur a refusé. */
+  must?: true
 }
 
 export type Rows = { [T in TableName]?: Tables[T][] }
@@ -18,11 +20,13 @@ export type Rows = { [T in TableName]?: Tables[T][] }
 export interface Entry {
   /** Donné par la base locale : l'ordre d'envoi. */
   seq?: number
-  kind: 'sale' | 'return' | 'message' | 'retract' | 'quote' | 'quote-edit'
+  kind: 'sale' | 'return' | 'message' | 'retract' | 'quote' | 'quote-edit' | 'product' | 'count'
   /** Lignes affichées tout de suite, comme si le serveur les avait déjà. */
   rows: Rows
   /** Effet sur le stock affiché. `ref` : la ligne qui le cause ; une fois reçue du serveur, l'effet y est déjà compté. */
-  stock: { product_id: string; delta: number; table: 'sale_items' | 'sale_returns'; ref: string }[]
+  stock: { product_id: string; delta: number; table?: 'sale_items' | 'sale_returns'; ref?: string }[]
+  /** Changement d'un article existant (jamais son stock). */
+  fix?: ProductFix
   /** Message retiré. */
   retract?: string
   /** Changement d'un devis existant ; sans effet sur un devis déjà converti. */
@@ -32,15 +36,16 @@ export interface Entry {
   error?: string
 }
 
+export interface ProductFix { id: string; change: Partial<Omit<Product, 'id' | 'updated_at' | 'quantity'>> }
 export interface QuoteEdit { id: string; change: Partial<Pick<Quote, 'status' | 'converted_sale_id' | 'deleted_at'>> }
 
 export interface Author { userId: string; shopId: string }
 export interface ClientInput { lastname: string; firstname: string; phone: string; address: string; email: string }
 
-const newId = () => crypto.randomUUID()
+export const newId = () => crypto.randomUUID()
 
 /** Journal des opérations, lu par l'onglet « Opérations » de l'app Android. */
-const audit = (who: Author, now: string, productId: string, operation: string, before: string, after: string) => ({
+export const audit = (who: Author, now: string, productId: string, operation: string, before: string, after: string) => ({
   id: newId(), shop_id: who.shopId, user_id: who.userId, entity: 'product', entity_id: productId,
   operation, old_value: before, new_value: after, created_at: now,
 })
@@ -50,7 +55,7 @@ const newClient = (buyer: ClientInput, now: string): Client => ({
   address: buyer.address.trim(), phone: buyer.phone.trim(), email: buyer.email.trim(),
 })
 /** Ligne telle qu'elle part au serveur, qui pose lui-même l'heure de modification. */
-const rowFor = (who: Author) => <T extends object>(r: T) => ({ ...r, shop_id: who.shopId, updated_at: undefined })
+export const rowFor = (who: Author) => <T extends object>(r: T) => ({ ...r, shop_id: who.shopId, updated_at: undefined })
 
 /**
  * Vente à enregistrer. Le stock n'est jamais envoyé : le serveur le calcule à l'arrivée des lignes.
@@ -172,6 +177,7 @@ export const retractEntry = (id: string, date = new Date()): Entry => ({
 export interface ShopTables {
   products: Product[]; clients: Client[]; sales: Sale[]; sale_items: SaleItem[]; sale_returns: SaleReturn[]; chat_messages: ChatMessage[]
   quotes: Quote[]; quote_items: QuoteItem[]
+  product_costs: ProductCost[]; inventory_sessions: InventorySession[]; inventory_counts: InventoryCount[]
 }
 
 /** Ce que l'écran montre : la copie du serveur, plus ce qui attend d'être envoyé. */
@@ -184,19 +190,36 @@ export function withPending(tables: ShopTables, entries: Entry[]): ShopTables {
     const known = new Set(tables[table].map((r) => r.id))
     out[table] = [...tables[table], ...added.filter((r) => !known.has(r.id))] as ShopTables[T]
   }
-  for (const t of ['clients', 'sales', 'sale_items', 'sale_returns', 'chat_messages', 'quotes', 'quote_items'] as const) merge(t)
+  for (const t of ['products', 'clients', 'sales', 'sale_items', 'sale_returns', 'chat_messages', 'quotes', 'quote_items', 'inventory_sessions'] as const) merge(t)
   for (const { edit } of entries) if (edit) out.quotes = out.quotes.map((q) => (q.id === edit.id ? editQuote(q, edit) : q)).filter((q) => !q.deleted_at)
+
+  // La dernière saisie remplace la précédente
+  const replace = <R>(rows: R[], added: R[], key: (r: R) => string) => (added.length === 0 ? rows : [...new Map([...rows, ...added].map((r) => [key(r), r])).values()])
+  out.product_costs = replace(tables.product_costs, entries.flatMap((e) => e.rows.product_costs ?? []), (c) => c.id)
+  out.inventory_counts = replace(tables.inventory_counts, entries.flatMap((e) => e.rows.inventory_counts ?? []), (c) => `${c.session_id} ${c.product_id}`)
+  for (const { fix } of entries) if (fix) out.products = out.products.map((p) => (p.id === fix.id ? { ...p, ...fix.change } : p)).filter((p) => !p.deleted_at)
 
   const received = { sale_items: new Set(tables.sale_items.map((r) => r.id)), sale_returns: new Set(tables.sale_returns.map((r) => r.id)) }
   const moved = new Map<string, number>()
   for (const m of entries.flatMap((e) => e.stock)) {
-    if (!received[m.table].has(m.ref)) moved.set(m.product_id, (moved.get(m.product_id) ?? 0) + m.delta)
+    if (!m.table || !received[m.table].has(m.ref!)) moved.set(m.product_id, (moved.get(m.product_id) ?? 0) + m.delta)
   }
-  if (moved.size > 0) out.products = tables.products.map((p) => (moved.has(p.id) ? { ...p, quantity: p.quantity + moved.get(p.id)! } : p))
+  if (moved.size > 0) out.products = out.products.map((p) => (moved.has(p.id) ? { ...p, quantity: p.quantity + moved.get(p.id)! } : p))
 
   const retracted = new Set(entries.map((e) => e.retract).filter(Boolean))
   if (retracted.size > 0) out.chat_messages = out.chat_messages.filter((m) => !retracted.has(m.id))
   return out
+}
+
+/** Écriture devenue sans objet pendant qu'elle attendait : le message à montrer, sinon null (refus ordinaire). */
+export function obsolete(entry: Entry, status: number, message: string): string | null {
+  // Un devis ne donne qu'une vente : la première arrivée au serveur (même règle que l'app Android)
+  if (status === 409 && entry.kind === 'sale' && entry.edit && message.includes('sales_source_quote_uniq')) {
+    return `${quoteRef(entry.edit.id)} : déjà converti en vente sur un autre appareil. La vente en double faite ici a été annulée.`
+  }
+  if (entry.kind === 'count' && message.includes('inventory_sessions_one_open')) return 'Un autre admin avait déjà ouvert un inventaire : celui ouvert ici a été abandonné. Comptez dans le sien.'
+  if (entry.kind === 'count' && message.includes('Inventaire clos')) return "L'inventaire a été clos avant l'arrivée de certains comptages faits ici : ils n'ont pas été retenus."
+  return null
 }
 
 /** « 2 ventes et 1 message » */
@@ -205,6 +228,6 @@ export function describePending(entries: Entry[]): string {
     const n = entries.filter((e) => kinds.includes(e.kind)).length
     return n === 0 ? null : `${n} ${one}${n > 1 && !one.endsWith('s') ? 's' : ''}`
   }
-  const parts = [count(['sale'], 'vente'), count(['return'], 'retour'), count(['quote', 'quote-edit'], 'devis'), count(['message', 'retract'], 'message')].filter(Boolean)
+  const parts = [count(['sale'], 'vente'), count(['return'], 'retour'), count(['quote', 'quote-edit'], 'devis'), count(['product'], 'article'), count(['count'], 'comptage'), count(['message', 'retract'], 'message')].filter(Boolean)
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0] ?? ''
 }

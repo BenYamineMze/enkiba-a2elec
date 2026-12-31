@@ -1,17 +1,21 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Password, Profile } from './ProfileScreens'
 import { isSuperAdmin } from './admin'
+import { createEntry, editEntry, removeEntry, stockEntry, type ArticleForm } from './articles'
+import { ArticleDetail, ArticleEditor } from './ArticleScreens'
 import { BottomBar, type Tab } from './BottomBar'
 import { itemCount, type CartLine } from './cart'
 import { Chat } from './Chat'
 import { nameOf } from './days'
-import { invoicePaper, quotePaper, type Paper } from './documents'
+import { invoicePaper, quotePaper, type Paper, type Report } from './documents'
 import { shortRef } from './figures'
 import { History, SaleDetail } from './History'
 import { Home } from './Home'
+import { labelsReport } from './inventory'
+import { Inventory } from './InventoryScreen'
 import { Login } from './Login'
 import { Menu } from './Menu'
-import type { Client, Quote, Sale, SaleItem } from './model'
+import type { Client, Product, Quote, Sale, SaleItem } from './model'
 import { messageEntry, quoteEditEntry, quoteEntry, retractEntry, returnEntry, saleEntry, type ClientInput, type QuoteEdit } from './outbox'
 import { LockScreen, PinSettings, useLock } from './LockScreens'
 import { NewShop, ShopAdmin, Shops } from './Platform'
@@ -58,14 +62,14 @@ const SETTINGS = {
   profil: 'all', 'mot-de-passe': 'all', pin: 'all', boutique: 'admin', vitrine: 'admin', equipe: 'admin', boutiques: 'super',
 } as const
 type Setting = keyof typeof SETTINGS
-type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | 'devis' | Setting; id?: string }
-const VIEWS = ['produits', 'vendre', 'historique', 'devis', 'stats', 'discussion'] as const
+type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | 'devis' | 'produit' | 'article' | 'inventaire' | Setting; id?: string }
+const VIEWS = ['produits', 'vendre', 'historique', 'devis', 'stats', 'discussion', 'inventaire'] as const
 const isSetting = (name: string | undefined): name is Setting => name !== undefined && Object.hasOwn(SETTINGS, name)
 
 /** L'écran est dans l'adresse (#produits, #vente/<id>) : le bouton retour du téléphone fonctionne. */
 function viewOf(hash: string): View {
   const [name, id] = hash.replace('#', '').split('/')
-  if ((name === 'vente' || name === 'devis') && id) return { name, id }
+  if ((name === 'vente' || name === 'devis' || name === 'produit' || name === 'article') && id) return { name, id }
   if (isSetting(name)) return { name, id }
   return { name: VIEWS.find((v) => v === name) ?? 'accueil' }
 }
@@ -77,7 +81,7 @@ function useView({ role, superAdmin }: Session): View {
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
-  const needs = isSetting(view.name) ? SETTINGS[view.name] : view.name === 'stats' ? 'admin' : 'all'
+  const needs = isSetting(view.name) ? SETTINGS[view.name] : view.name === 'stats' || view.name === 'article' ? 'admin' : 'all'
   // Le serveur refuserait de toute façon : l'écran ne s'ouvre pas
   return (needs === 'admin' && role !== 'admin') || (needs === 'super' && !superAdmin) ? { name: 'accueil' } : view
 }
@@ -91,7 +95,7 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
   const [cart, setCart] = useState<CartLine[]>([])
   const [item, setItem] = useState<string | null>(null)
   const [toast, setToast] = useState('')
-  const [paper, setPaper] = useState<Paper | null>(null)
+  const [paper, setPaper] = useState<Paper | Report | null>(null)
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(''), 4000)
@@ -146,6 +150,28 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
     await shop.write(returnEntry(author, line, quantity, stockOf(line.product_id)))
     setToast('Retour enregistré')
   }
+  const saveArticle = async (form: ArticleForm, original: { product: Product; cost: number | null } | null) => {
+    if (!original) {
+      const { product, entry } = createEntry(author, form)
+      await shop.write(entry)
+      setToast(`${product.name} ajouté${later()}`)
+      return
+    }
+    const entry = editEntry(author, original.product, original.cost, form)
+    if (entry) await shop.write(entry)
+    setToast(entry ? `Article enregistré${later()}` : 'Aucun changement')
+    leaveTo(`produit/${original.product.id}`)
+  }
+  const moveStock = async (p: Product, delta: number, reason: 'restock' | 'adjustment') => {
+    await shop.write(stockEntry(author, p, delta, reason))
+    setToast(`Stock enregistré${later()}`)
+  }
+  const removeArticle = async (p: Product) => {
+    await shop.write(removeEntry(author, p))
+    setCart((lines) => lines.filter((l) => l.productId !== p.id))
+    setToast(`${p.name} supprimé`)
+    leaveTo('produits')
+  }
   const send = async (text: string) => {
     const entry = messageEntry(author, text)
     if (entry) await shop.write(entry)
@@ -183,7 +209,19 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
         : <Home session={session} shop={shop} pwa={pwa} onMenu={() => setMenu(true)} />
     }
     switch (view.name) {
-      case 'produits': return <Products products={data.products} isAdmin={isAdmin} cart={cart} onOpen={(p) => setItem(p.id)} />
+      case 'produits': return <Products products={data.products} isAdmin={isAdmin} cart={cart} onLabels={(list) => setPaper(labelsReport(list, session.shop!))} />
+      case 'produit': return (
+        <ArticleDetail
+          key={view.id} id={view.id!} data={data} isAdmin={isAdmin} cart={cart} onSell={(p) => setItem(p.id)} onStock={moveStock} onDelete={removeArticle}
+          onLabel={(p) => setPaper(labelsReport([p], session.shop!))}
+        />
+      )
+      case 'article': {
+        const product = data.products.find((p) => p.id === view.id) ?? null
+        if (!product && view.id !== 'nouveau') return <ArticleDetail id={view.id!} data={data} isAdmin cart={cart} onSell={() => undefined} onStock={moveStock} onDelete={removeArticle} onLabel={() => undefined} />
+        return <ArticleEditor key={view.id} product={product} data={data} onSave={saveArticle} />
+      }
+      case 'inventaire': return <Inventory shop={shop} data={data} info={session.shop!} author={author} isAdmin={isAdmin} onToast={setToast} onReport={setPaper} />
       case 'vendre': return <Sell products={data.products} cart={cart} onCart={setCart} onOpen={(p) => setItem(p.id)} onSell={sell} onQuote={makeQuote} />
       case 'devis':
         if (view.id) return <QuoteDetail key={view.id} id={view.id} data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} onShare={shareQuote} onEdit={editQuote} onConvert={convert} />
@@ -204,16 +242,16 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
             <button type="button" onClick={pwa.applyUpdate}>Mettre à jour</button>
           </div>
         )}
-        {shop.undone.length > 0 && (
+        {shop.notices.length > 0 && (
           <div className="notice" role="status">
-            <span>{shop.undone.map(quoteRef).join(', ')} : déjà converti en vente sur un autre appareil. La vente en double faite ici a été annulée.</span>
-            <button type="button" onClick={shop.forgetUndone}>Compris</button>
+            <span>{shop.notices.join(' ')}</span>
+            <button type="button" onClick={shop.forgetNotices}>Compris</button>
           </div>
         )}
         {screen()}
       </main>
       {(tab || (!shop.ready && !isSetting(view.name))) && <BottomBar tab={tab ?? 'accueil'} isAdmin={isAdmin} cartCount={itemCount(cart)} />}
-      <p className={`toast${toast ? ' on' : ''}${isSetting(view.name) || view.id ? ' down' : ''}`} role="status">{toast}</p>
+      <p className={`toast${toast ? ' on' : ''}${isSetting(view.name) || view.id || view.name === 'inventaire' ? ' down' : ''}`} role="status">{toast}</p>
       {opened && <ItemSheet key={opened.id} product={opened} cart={cart} onAdd={(lines, p) => { setCart(lines); setToast(`${p.name} ajouté au panier`) }} onClose={() => setItem(null)} />}
       {paper && <ShareSheet paper={paper} onClose={() => setPaper(null)} />}
       {menu && <Menu session={session} shop={shop} pwa={pwa} onClose={() => setMenu(false)} />}

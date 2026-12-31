@@ -4,8 +4,8 @@ import { editQuote, type Entry } from './outbox'
 // Copie locale d'une boutique (IndexedDB). Une base par compte et par boutique :
 // les données de deux boutiques ne se mélangent jamais sur le même appareil.
 
-export const TABLES: TableName[] = ['products', 'clients', 'sales', 'sale_items', 'sale_returns', 'quotes', 'quote_items', 'chat_messages']
-const VERSION = 2
+export const TABLES: TableName[] = ['products', 'clients', 'sales', 'sale_items', 'sale_returns', 'quotes', 'quote_items', 'chat_messages', 'product_costs', 'inventory_sessions', 'inventory_counts']
+const VERSION = 3
 
 const wait = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   req.onsuccess = () => resolve(req.result)
@@ -81,14 +81,14 @@ export class ShopDb {
     return finished(tx)
   }
 
-  /** Devis déjà converti ailleurs : cette vente en double est retirée, et l'écran le dira (`undone`). */
-  async undo(entry: Entry): Promise<void> {
+  /** Écriture qui n'a plus lieu d'être : retirée de la file, et l'écran dira pourquoi. */
+  async drop(entry: Entry, notice: string): Promise<void> {
     const tx = this.idb.transaction(['outbox', 'meta'], 'readwrite')
     const done = finished(tx)
     done.catch(() => undefined)
     const meta = tx.objectStore('meta')
-    const undone = (await wait(meta.get('undone') as IDBRequest<string[] | undefined>)) ?? []
-    meta.put([...undone, entry.edit!.id], 'undone')
+    const notices = (await wait(meta.get('notices') as IDBRequest<string[] | undefined>)) ?? []
+    if (!notices.includes(notice)) meta.put([...notices, notice], 'notices')
     tx.objectStore('outbox').delete(entry.seq!)
     return done
   }
@@ -99,13 +99,23 @@ export class ShopDb {
     const done = finished(tx)
     done.catch(() => undefined) // l'erreur est rendue plus bas
     const products = tx.objectStore('products')
+    // Nouvel article, avant son stock initial
+    for (const row of entry.rows.products ?? []) if (await wait(products.getKey(row.id)) === undefined) products.put(row)
+    if (entry.fix) {
+      const product = await wait(products.get(entry.fix.id) as IDBRequest<Tables['products'] | undefined>)
+      if (entry.fix.change.deleted_at) products.delete(entry.fix.id)
+      else if (product) products.put({ ...product, ...entry.fix.change })
+    }
     for (const move of entry.stock) {
       // Mouvement déjà reçu du serveur : la quantité en tient déjà compte
-      if (await wait(tx.objectStore(move.table).getKey(move.ref)) !== undefined) continue
+      if (move.table && await wait(tx.objectStore(move.table).getKey(move.ref!)) !== undefined) continue
       const product = await wait(products.get(move.product_id) as IDBRequest<Tables['products'] | undefined>)
       if (product) products.put({ ...product, quantity: product.quantity + move.delta })
     }
-    for (const table of TABLES) for (const row of entry.rows[table] ?? []) tx.objectStore(table).put(row)
+    for (const table of TABLES) {
+      // Un comptage peut avoir été fait aussi sur un autre appareil : la ligne du serveur, reçue juste après, fait foi
+      if (table !== 'products' && table !== 'inventory_counts') for (const row of entry.rows[table] ?? []) tx.objectStore(table).put(row)
+    }
     if (entry.edit) {
       const quotes = tx.objectStore('quotes')
       const quote = await wait(quotes.get(entry.edit.id) as IDBRequest<Tables['quotes'] | undefined>)
@@ -116,6 +126,14 @@ export class ShopDb {
     if (entry.retract) tx.objectStore('chat_messages').delete(entry.retract)
     tx.objectStore('outbox').delete(entry.seq!)
     return done
+  }
+
+  /** Vide une table et repart de zéro : l'utilisateur n'a plus le droit de la lire. */
+  clearTable(table: TableName): Promise<void> {
+    const tx = this.idb.transaction([table, 'meta'], 'readwrite')
+    tx.objectStore(table).clear()
+    tx.objectStore('meta').delete(`cursor_${table}`)
+    return finished(tx)
   }
 
   /** Même durée de conservation que le serveur. */

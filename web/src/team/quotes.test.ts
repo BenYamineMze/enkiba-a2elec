@@ -11,7 +11,7 @@ import { pushPending } from './sync'
 const who = { userId: 'moi', shopId: 'boutique' }
 const product = (id: string, price: number, quantity: number) => ({ id, name: id, price, quantity, low_stock_threshold: 5 }) as Product
 const products = [product('a', 1000, 10), product('b', 500, 3)]
-const empty: ShopTables = { products, clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [] }
+const empty: ShopTables = { products, clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [], product_costs: [], inventory_sessions: [], inventory_counts: [] }
 const cart: CartLine[] = [
   { productId: 'a', name: 'Câble', listPrice: 1000, unitPrice: 1000, quantity: 2 },
   { productId: 'b', name: 'Prise', listPrice: 500, unitPrice: 400, quantity: 1 },
@@ -69,10 +69,10 @@ describe('conversion en vente', () => {
     const run = async (message: string) => {
       const calls: string[] = []
       const log = (name: string) => async () => { calls.push(name) }
-      await pushPending({ pending: async () => [sale as Entry], settle: log('settle'), undo: log('undo'), markRejected: log('rejected') }, true, async () => { throw new HttpError(409, message) })
+      await pushPending({ pending: async () => [sale as Entry], settle: log('settle'), drop: log('drop'), markRejected: log('rejected') }, true, async () => { throw new HttpError(409, message) })
       return calls
     }
-    expect(await run('duplicate key value violates unique constraint "sales_source_quote_uniq"')).toEqual(['undo'])
+    expect(await run('duplicate key value violates unique constraint "sales_source_quote_uniq"')).toEqual(['drop'])
     expect(await run('autre conflit')).toEqual(['rejected'])
   })
   it('se compte en devis, sans s de trop', () => expect(describePending([entry, quoteEditEntry('x', {}), sale])).toBe('1 vente et 2 devis'))

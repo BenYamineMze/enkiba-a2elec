@@ -8,7 +8,11 @@ import { messageOf } from './rules'
 /** Panneau qui monte du bas. `children` reçoit de quoi le fermer. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal() }, [])
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal()
+    // Sinon l'ouverture place le curseur sur « Fermer »
+    dialog.current?.querySelector<HTMLElement>('[data-first]')?.focus()
+  }, [])
   const close = () => dialog.current?.close()
   return (
     <dialog ref={dialog} className="sheet" aria-label={label} onClose={onClose} onClick={(e) => { if (e.target === dialog.current) close() }}>
@@ -115,7 +119,7 @@ export function Remote<T>({ load, children }: { load: () => Promise<T>; children
   return <div className="empty"><p role="alert">{error}</p><button className="btn" type="button" onClick={() => void reload()}>Réessayer</button></div>
 }
 
-type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { label: string; value: string; onChange: (v: string) => void; hint?: string }
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { label: string; value: string; onChange: (v: string) => void; hint?: string; 'data-first'?: boolean }
 export const Field = ({ label, hint, onChange, ...input }: FieldProps) => (
   <label>{label}
     <input {...input} onChange={(e) => onChange(e.target.value)} />

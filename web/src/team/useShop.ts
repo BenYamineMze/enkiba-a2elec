@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ShopDb } from './db'
+import { ShopDb, TABLES } from './db'
 import { computeHome, type HomeData } from './figures'
 import { NetworkError } from './http'
-import type { ChatMessage, People } from './model'
+import type { ChatMessage, People, TableName } from './model'
 import { withPending, type Entry, type ShopTables } from './outbox'
 import { patchSession, setSession, type Session } from './session'
-import { syncChat, syncShop } from './sync'
+import { syncOnly, syncShop } from './sync'
 
 export type SyncState = 'syncing' | 'synced' | 'offline' | 'error'
 export const SYNC_LABELS: Record<SyncState, string> = {
@@ -30,11 +30,14 @@ export interface ShopState {
   refresh: () => void
   /** Enregistre sur l'appareil, affiche, puis envoie dès que possible. Rejette si l'appareil n'a pas pu écrire. */
   write: (entry: Entry) => Promise<void>
-  refreshChat: () => Promise<void>
+  /** Envoie la file et relit ces tables seulement, sans signaler une panne. */
+  refreshOnly: (tables: TableName[]) => Promise<void>
+  /** Synchro complète attendue jusqu'au bout ; rejette si elle échoue. Rend ce que l'écran va montrer. */
+  syncNow: () => Promise<{ data: ShopTables; pending: Entry[] }>
   markChatRead: () => void
-  /** Devis dont la vente faite ici a été annulée : un autre appareil les avait déjà convertis. */
-  undone: string[]
-  forgetUndone: () => void
+  /** Écritures abandonnées en cours de route, à expliquer à l'utilisateur. */
+  notices: string[]
+  forgetNotices: () => void
 }
 
 const time = (iso: string) => Date.parse(iso)
@@ -52,7 +55,7 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
   const unavailable = useRef(onUnavailable)
   useEffect(() => { unavailable.current = onUnavailable })
   const [tables, setTables] = useState<ShopTables | null>(null)
-  const [undone, setUndone] = useState<string[]>([])
+  const [notices, setNotices] = useState<string[]>([])
   const [pending, setPending] = useState<Entry[]>([])
   const [people, setPeople] = useState<People>({})
   const [readAt, setReadAt] = useState(0)
@@ -66,14 +69,15 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
     const d = await mine
     // La file d'abord : une écriture envoyée entre deux lectures est vue deux fois plutôt que zéro
     const waiting = await d.pending()
-    const [products, clients, sales, sale_items, sale_returns, chat_messages, quotes, quote_items, names, syncedAt, chatRead, cancelled] = await Promise.all([
-      d.all('products'), d.all('clients'), d.all('sales'), d.all('sale_items'), d.all('sale_returns'), d.all('chat_messages'), d.all('quotes'), d.all('quote_items'),
-      d.getMeta<People>('team'), d.getMeta<string>('synced_at'), d.getMeta<number>('chat_read'), d.getMeta<string[]>('undone'),
+    const [rows, names, syncedAt, chatRead, dropped] = await Promise.all([
+      Promise.all(TABLES.map(async (t) => [t, await d.all(t)] as const)),
+      d.getMeta<People>('team'), d.getMeta<string>('synced_at'), d.getMeta<number>('chat_read'), d.getMeta<string[]>('notices'),
     ])
+    const tables = Object.fromEntries(rows) as unknown as ShopTables
     // Une lecture plus récente a démarré entre-temps : elle seule compte
     if (db.current !== mine || turn !== loads.current) return
-    setTables({ products, clients, sales, sale_items, sale_returns, chat_messages, quotes, quote_items })
-    setUndone(cancelled ?? [])
+    setTables(tables)
+    setNotices(dropped ?? [])
     setPending(waiting)
     setPeople(names ?? {})
     setReadAt((r) => Math.max(r, chatRead ?? 0))
@@ -141,24 +145,37 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
     }
   }, [load, run, shopId, userId])
 
+  const refreshOnly = useCallback(async (only: TableName[]) => {
+    const mine = db.current
+    if (!mine || running.current) return
+    try {
+      const d = await mine
+      await locked(() => syncOnly(d, shopId, only))
+      if (db.current === mine) await load()
+    } catch { /* la synchro complète dira si le réseau manque */ }
+  }, [load, locked, shopId])
+
   const write = useCallback(async (entry: Entry) => {
     const mine = db.current
     if (!mine) throw new Error('boutique fermée')
     await (await mine).enqueue(entry)
     // Enregistrée : un souci d'affichage ne doit plus passer pour un échec
     await load().catch(() => undefined)
-    void run(true)
-  }, [load, run])
+    // On compte vite, article après article : inutile de tout relire à chaque fois
+    if (entry.kind === 'count' && !running.current) void refreshOnly(['inventory_counts'])
+    else void run(true)
+  }, [load, refreshOnly, run])
 
-  const refreshChat = useCallback(async () => {
+  const syncNow = useCallback(async () => {
     const mine = db.current
-    if (!mine || running.current) return
-    try {
-      const d = await mine
-      await locked(() => syncChat(d, shopId))
-      if (db.current === mine) await load()
-    } catch { /* la synchro complète dira si le réseau manque */ }
-  }, [load, locked, shopId])
+    if (!mine) throw new Error('boutique fermée')
+    const d = await mine
+    const result = await locked(() => syncShop(d, userId, shopId))
+    if (result.status === 'unavailable') { unavailable.current(); setSession(null); throw new Error('boutique indisponible') }
+    await load()
+    const [waiting, rows] = await Promise.all([d.pending(), Promise.all(TABLES.map(async (t) => [t, await d.all(t)] as const))])
+    return { pending: waiting, data: withPending(Object.fromEntries(rows) as unknown as ShopTables, waiting) }
+  }, [load, locked, shopId, userId])
 
   const data = useMemo(() => tables && withPending(tables, pending), [tables, pending])
   const home = useMemo(
@@ -175,10 +192,10 @@ export function useShop(session: Session, onUnavailable: () => void): ShopState 
     void db.current?.then((d) => d.setMeta('chat_read', newest)).catch(() => undefined)
   }, [received, readAt, userId])
 
-  const forgetUndone = useCallback(() => {
-    setUndone([])
-    void db.current?.then((d) => d.setMeta('undone', [])).catch(() => undefined)
+  const forgetNotices = useCallback(() => {
+    setNotices([])
+    void db.current?.then((d) => d.setMeta('notices', [])).catch(() => undefined)
   }, [])
 
-  return { data, home, people, pending, unread, sync, ready, refresh: () => void run(true), write, refreshChat, markChatRead, undone, forgetUndone }
+  return { data, home, people, pending, unread, sync, ready, refresh: () => void run(true), write, refreshOnly, syncNow, markChatRead, notices, forgetNotices }
 }
