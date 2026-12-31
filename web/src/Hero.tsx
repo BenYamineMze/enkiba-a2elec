@@ -1,4 +1,5 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Announcements } from './Announcements'
 import { Icon } from './Icon'
 
 interface LampProps { x: number; y: number; w: number; h: number; body: string; lit?: boolean }
@@ -26,10 +27,10 @@ function Lamp({ x, y, w, h, body, lit = false }: LampProps) {
   )
 }
 
-interface HeroProps { title: string; header: ReactNode; query: string; onQuery: (q: string) => void; onSearch: () => void }
+interface HeroProps { title: string; news: string[]; header: ReactNode; query: string; onQuery: (q: string) => void; onSearch: () => void }
 
 /** Accueil dans la pénombre ; l'interrupteur allume toutes les lampes. */
-export function Hero({ title, header, query, onQuery, onSearch }: HeroProps) {
+export function Hero({ title, news, header, query, onQuery, onSearch }: HeroProps) {
   const [day, setDay] = useState(false)
   const [origin, setOrigin] = useState<CSSProperties>({})
   const hero = useRef<HTMLDivElement>(null)
@@ -52,7 +53,8 @@ export function Hero({ title, header, query, onQuery, onSearch }: HeroProps) {
       </svg>
       {header}
       <div className="say">
-        <div>
+        <div className="words">
+          {news.length > 0 && <Announcements list={news} />}
           <h1 className={title.length > 24 ? 'longer' : undefined}>{title}</h1>
           <p>Les articles et les prix du magasin, à consulter avant de passer.</p>
           <form className="seek" role="search" onSubmit={(e) => { e.preventDefault(); onSearch() }}>

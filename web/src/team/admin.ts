@@ -1,5 +1,6 @@
 import type { Place } from '../format'
 import { patchRow, only } from './account'
+import type { Announcement } from './announcements'
 import { download, HttpError, NetworkError, request, select, upload } from './http'
 import type { Product, Role, ShopInfo } from './model'
 import { memberProblem, shopProblem, UserError, type MemberForm, type ShopForm } from './rules'
@@ -29,14 +30,15 @@ export interface Storefront {
   storefront_show_stock: boolean
   geo_lat: number | null
   geo_lng: number | null
+  announcements: Announcement[]
 }
-const STOREFRONT = 'slug,phone,storefront_online,storefront_title,opening_hours,storefront_show_stock,geo_lat,geo_lng'
+const STOREFRONT = 'slug,phone,storefront_online,storefront_title,opening_hours,storefront_show_stock,geo_lat,geo_lng,announcements'
 
 export const loadStorefront = async (shopId: string) => only(await select<Storefront>('shops', { id: `eq.${shopId}`, select: STOREFRONT }))
-export const saveStorefront = (shopId: string, form: { online: boolean; title: string; hours: string; showStock: boolean; place: Place | null }) =>
+export const saveStorefront = (shopId: string, form: { online: boolean; title: string; hours: string; showStock: boolean; place: Place | null; news: Announcement[] }) =>
   patchRow<Storefront>('shops', { id: `eq.${shopId}`, select: STOREFRONT }, {
     storefront_online: form.online, storefront_title: form.title.trim(), opening_hours: form.hours.trim(), storefront_show_stock: form.showStock,
-    geo_lat: form.place?.lat ?? null, geo_lng: form.place?.lng ?? null,
+    geo_lat: form.place?.lat ?? null, geo_lng: form.place?.lng ?? null, announcements: form.news,
   })
 
 /** Article sur le site ; null si la boutique n'est pas en ligne. */
