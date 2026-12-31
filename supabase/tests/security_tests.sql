@@ -173,6 +173,15 @@ begin
     failures := failures || 'vendeur ouvre un inventaire';
   exception when insufficient_privilege then ok := ok + 1;
   end;
+  -- L'app Android envoie la date du comptage dès la création (essai annulé aussitôt)
+  begin
+    insert into public.inventory_counts (id, shop_id, session_id, product_id, counted, expected, counted_by, counted_at)
+      values (gen_random_uuid(), v_shop_a, v_inv, v_product, 1, 1, v_seller_a, now());
+    raise exception 'annulé' using errcode = 'ZZ001';
+  exception
+    when sqlstate 'ZZ001' then ok := ok + 1;
+    when others then failures := failures || ('comptage daté à la création : ' || sqlerrm);
+  end;
   insert into public.inventory_counts (shop_id, session_id, product_id, counted, expected, counted_by)
     values (v_shop_a, v_inv, v_product, 5, 7, v_seller_a);
   ok := ok + 1;
