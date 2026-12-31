@@ -11,7 +11,7 @@ import { Header, ProductArt, Search, Segmented, Sheet, Stepper, useMore } from '
 export const ProductRow = ({ product: p, inCart, onOpen }: { product: Product; inCart: number; onOpen: () => void }) => (
   <li>
     <button type="button" onClick={onOpen}>
-      <ProductArt name={p.name} category={p.category} />
+      <ProductArt product={p} />
       <span className="label"><b>{p.name}</b><small className={levelOf(p)}>{stockLabel(p)}</small></span>
       <span className="end"><strong>{formatPrice(p.price)}</strong>{inCart > 0 && <span className="chip">× {inCart}</span>}</span>
     </button>
@@ -62,7 +62,7 @@ export function ItemSheet({ product: p, cart, onAdd, onClose }: { product: Produ
     <Sheet label={p.name} onClose={onClose}>
       {(close) => (
         <form className="item" onSubmit={(e) => { e.preventDefault(); add(close) }}>
-          <header><ProductArt name={p.name} category={p.category} /><div><h1>{p.name}</h1><p className={levelOf(p)}>{stockLabel(p)}{left < p.quantity && ` · ${p.quantity - left} au panier`}</p></div></header>
+          <header><ProductArt product={p} /><div><h1>{p.name}</h1><p className={levelOf(p)}>{stockLabel(p)}{left < p.quantity && ` · ${p.quantity - left} au panier`}</p></div></header>
           {p.description && <p className="about">{p.description}</p>}
           <p className="line"><span>Prix catalogue</span><b>{formatPrice(p.price)} KMF</b></p>
           {left > 0 && <>

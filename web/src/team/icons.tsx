@@ -45,6 +45,7 @@ const ICONS = {
   scan: <path {...s} d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13.500 8H16v3M8 13.500V16h3M13.500 13.500H16V16h-2.500z" />,
   qr: <><path {...s} d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" /><path {...f} d="M14 14h2.500v2.500H14zM17.500 17.500H20V20h-2.500zM17.500 14H20v1.500h-2.500zM14 18.500h1.500V20H14z" /></>,
   checklist: <path {...s} d="m3.500 7 2 2 3.500-4M3.500 16l2 2 3.500-4M12.500 7.500H20.500M12.500 16.500H20.500" />,
+  camera: <><path {...s} d="M3.500 7.500h4L9 5h6l1.500 2.500h4v12h-17z" /><circle {...s} cx="12" cy="13" r="3.500" /></>,
   share: <path {...s} d="M12 14V3.500M8.500 6.500 12 3l3.500 3.500M7.500 10H5.500v11h13V10h-2" />,
 } satisfies Record<string, ReactNode>
 

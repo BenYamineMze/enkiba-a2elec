@@ -4,9 +4,11 @@ import { loadVisibility, setVisibility } from './admin'
 import { DEFAULT_CATEGORIES, emptyForm, formOf, marginOf, parseCount, soldOf, type ArticleForm } from './articles'
 import { parsePrice, quantityOf, type CartLine } from './cart'
 import { formatCompact } from './figures'
+import { Icon } from './icons'
 import type { Product } from './model'
 import type { ShopTables } from './outbox'
-import { UserError } from './rules'
+import { dataUrl, shrink } from './photo'
+import { messageOf, UserError } from './rules'
 import { categoriesOf, levelOf, stockLabel } from './stock'
 import { Confirm, Field, Form, Header, ProductArt, Segmented, Sheet, Switch, useTask } from './ui'
 
@@ -17,12 +19,13 @@ export const costOf = (data: ShopTables, id: string) => data.product_costs.find(
 
 const Gone = ({ title }: { title: string }) => <><Header title={title} back="#produits" /><p className="none">Cet article n'existe plus.</p></>
 
-export function ArticleDetail({ id, data, isAdmin, cart, onSell, onStock, onDelete, onLabel }: {
+export function ArticleDetail({ id, data, isAdmin, cart, onSell, onStock, onDelete, onLabel, onPhoto }: {
   id: string; data: ShopTables; isAdmin: boolean; cart: CartLine[]
   onSell: (p: Product) => void; onStock: (p: Product, delta: number, reason: 'restock' | 'adjustment') => Promise<void>
   onDelete: (p: Product) => Promise<void>; onLabel: (p: Product) => void
+  onPhoto: (p: Product, photo: Blob | null) => Promise<void>
 }) {
-  const [open, setOpen] = useState<'stock' | 'delete' | null>(null)
+  const [open, setOpen] = useState<'stock' | 'delete' | 'photo' | null>(null)
   const p = data.products.find((x) => x.id === id)
   if (!p) return <Gone title="Article" />
   const cost = costOf(data, id)
@@ -32,7 +35,9 @@ export function ArticleDetail({ id, data, isAdmin, cart, onSell, onStock, onDele
   return <>
     <Header title="Article" back="#produits" />
     <section className="item">
-      <header><ProductArt name={p.name} category={p.category} /><div><h1>{p.name}</h1><p>{p.category}</p></div></header>
+      <header>{isAdmin
+        ? <button className="photo" type="button" aria-label={p.image ? 'Changer la photo' : 'Ajouter une photo'} onClick={() => setOpen('photo')}><ProductArt product={p} /><i><Icon name="camera" size={16} /></i></button>
+        : <ProductArt product={p} />}<div><h1>{p.name}</h1><p>{p.category}</p></div></header>
     </section>
     <section className={`recap${{ ok: '', low: ' peach', out: ' danger' }[levelOf(p)]}`}>
       <p>{stockLabel(p)}</p>
@@ -75,6 +80,7 @@ export function ArticleDetail({ id, data, isAdmin, cart, onSell, onStock, onDele
       </section>
     )}
     {open === 'stock' && <StockSheet product={p} onSave={(delta, reason) => onStock(p, delta, reason)} onClose={() => setOpen(null)} />}
+    {open === 'photo' && <PhotoSheet product={p} onSave={(photo) => onPhoto(p, photo)} onClose={() => setOpen(null)} />}
     {open === 'delete' && (
       <Confirm onClose={() => setOpen(null)} question={{
         title: 'Supprimer cet article ?', text: `${p.name} disparaît du catalogue et du site. Les ventes passées restent dans l'historique.`,
@@ -82,6 +88,42 @@ export function ArticleDetail({ id, data, isAdmin, cart, onSell, onStock, onDele
       }} />
     )}
   </>
+}
+
+/** Photo : réduite ici, montrée telle qu'elle sera, puis envoyée. Demande une connexion. */
+function PhotoSheet({ product: p, onSave, onClose }: { product: Product; onSave: (photo: Blob | null) => Promise<void>; onClose: () => void }) {
+  const [next, setNext] = useState<{ blob: Blob; url: string } | null>(null)
+  const [reading, setReading] = useState(false)
+  const [problem, setProblem] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const task = useTask()
+  const read = async (file: File | undefined) => {
+    if (!file) return
+    setReading(true)
+    setProblem('')
+    try {
+      const blob = await shrink(file)
+      setNext({ blob, url: await dataUrl(blob) })
+    } catch (e) { setProblem(messageOf(e)) } finally { setReading(false) }
+  }
+  const save = (photo: Blob | null, close: () => void) => void task.run(() => onSave(photo)).then((done) => { if (done) close() })
+  const busy = reading || task.busy
+  return (
+    <Sheet label="Photo" onClose={onClose}>
+      {(close) => <>
+        <h1>Photo</h1>
+        <p>{next ? `Aperçu · ${Math.max(1, Math.round(next.blob.size / 1024))} Ko` : p.image ? p.name : "Sans photo, l'article garde son dessin."}</p>
+        <div className="preview">{next ? <img src={next.url} alt={`Nouvelle photo de ${p.name}`} /> : <ProductArt product={p} />}</div>
+        {(problem || task.error) && <p className="error" role="alert">{problem || task.error}</p>}
+        {/* Ces formats seulement : l'iPhone convertit alors lui-même ses photos HEIC */}
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = '' }} />
+        {next && <button className="btn" type="button" disabled={busy} onClick={() => save(next.blob, close)}>{task.busy ? 'Envoi…' : 'Enregistrer la photo'}</button>}
+        <button className={next ? 'quiet' : 'btn'} type="button" disabled={busy} onClick={() => input.current?.click()}>{reading ? 'Préparation…' : next || p.image ? 'Choisir une autre photo' : 'Choisir une photo'}</button>
+        {!next && p.image && <button className="quiet" type="button" disabled={busy} onClick={() => save(null, close)}>Retirer la photo</button>}
+        <small>Recadrée en carré et réduite avant l'envoi. Les clients la voient sur le site.</small>
+      </>}
+    </Sheet>
+  )
 }
 
 /** Le lecteur et le dessin des codes QR ne sont chargés que sur cette fiche. */

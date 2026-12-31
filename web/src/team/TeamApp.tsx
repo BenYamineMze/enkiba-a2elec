@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Password, Profile } from './ProfileScreens'
-import { isSuperAdmin } from './admin'
+import { isSuperAdmin, savePhoto } from './admin'
 import { createEntry, editEntry, removeEntry, stockEntry, type ArticleForm } from './articles'
 import { ArticleDetail, ArticleEditor } from './ArticleScreens'
 import { BottomBar, type Tab } from './BottomBar'
@@ -169,6 +169,11 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
     await shop.write(stockEntry(author, p, delta, reason))
     setToast(`Stock enregistré${later()}`)
   }
+  const changePhoto = async (p: Product, photo: Blob | null) => {
+    await savePhoto(session.shop!.id, p, photo)
+    shop.refresh()
+    setToast(photo ? 'Photo enregistrée' : 'Photo retirée')
+  }
   const removeArticle = async (p: Product) => {
     await shop.write(removeEntry(author, p))
     setCart((lines) => lines.filter((l) => l.productId !== p.id))
@@ -207,13 +212,13 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
       case 'produits': return <Products key={view.id ?? ''} noCost={!!view.id} products={view.id ? data.products.filter((p) => !data.product_costs.some((c) => c.id === p.id)) : data.products} isAdmin={isAdmin} cart={cart} onLabels={(list) => setPaper(labelsReport(list, session.shop!))} />
       case 'produit': return (
         <ArticleDetail
-          key={view.id} id={view.id!} data={data} isAdmin={isAdmin} cart={cart} onSell={(p) => setItem(p.id)} onStock={moveStock} onDelete={removeArticle}
+          key={view.id} id={view.id!} data={data} isAdmin={isAdmin} cart={cart} onSell={(p) => setItem(p.id)} onStock={moveStock} onDelete={removeArticle} onPhoto={changePhoto}
           onLabel={(p) => setPaper(labelsReport([p], session.shop!))}
         />
       )
       case 'article': {
         const product = data.products.find((p) => p.id === view.id) ?? null
-        if (!product && view.id !== 'nouveau') return <ArticleDetail id={view.id!} data={data} isAdmin cart={cart} onSell={() => undefined} onStock={moveStock} onDelete={removeArticle} onLabel={() => undefined} />
+        if (!product && view.id !== 'nouveau') return <ArticleDetail id={view.id!} data={data} isAdmin cart={cart} onSell={() => undefined} onStock={moveStock} onDelete={removeArticle} onPhoto={changePhoto} onLabel={() => undefined} />
         return <ArticleEditor key={view.id} product={product} data={data} onSave={saveArticle} />
       }
       case 'inventaire': return <Inventory shop={shop} data={data} info={session.shop!} author={author} isAdmin={isAdmin} onToast={setToast} onReport={setPaper} />

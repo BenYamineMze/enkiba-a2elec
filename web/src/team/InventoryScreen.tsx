@@ -126,7 +126,7 @@ function OpenInventory({ shop, data, info, author, isAdmin, onToast, onReport, s
 const CountRow = ({ line: { product: p, count, diff }, isAdmin, onOpen }: { line: InventoryLine; isAdmin: boolean; onOpen: () => void }) => (
   <li>
     <button type="button" onClick={onOpen}>
-      <ProductArt name={p.name} category={p.category} />
+      <ProductArt product={p} />
       <span className="label"><b>{p.name}</b><small>{p.category}</small></span>
       {count && <span className="end"><strong>{count.counted}</strong>{isAdmin && diff !== 0 && <span className={`chip ${diff > 0 ? 'sky' : 'peach'}`}>{signed(diff)}</span>}</span>}
     </button>

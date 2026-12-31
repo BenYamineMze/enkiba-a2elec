@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { artFor } from '../art'
 import { tintFor } from '../catalog'
-import { Drawing } from '../Drawing'
+import { Picture } from '../Picture'
 import { Icon } from './icons'
 import { messageOf } from './rules'
 
@@ -64,10 +64,10 @@ export const Stepper = ({ name, value, max, min = 1, onChange }: { name: string;
   </div>
 )
 
-/** Dessin de l'article, le même que sur le site vitrine. */
-export function ProductArt({ name, category }: { name: string; category: string }) {
+/** Photo de l'article, ou son dessin, comme sur le site vitrine. */
+export function ProductArt({ product: { name, category, image } }: { product: { name: string; category: string; image?: string | null } }) {
   const art = artFor(name, category)
-  return <span className="art" style={{ background: tintFor(art).bg }}><Drawing art={art} /></span>
+  return <span className="art" style={{ background: tintFor(art).bg }}><Picture image={image} art={art} /></span>
 }
 
 const PAGE = 60

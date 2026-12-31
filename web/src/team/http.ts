@@ -70,8 +70,8 @@ export async function request<T>(path: string, init: RequestInit = {}, tokens?: 
 
 /** Fichiers rangés sur le serveur : plus lourds, donc plus de temps que les autres appels. */
 const FILE_TIMEOUT_MS = 120_000
-export const upload = (path: string, file: Blob) =>
-  request<unknown>(`storage/v1/object/${path}`, { method: 'POST', body: file, headers: { 'Content-Type': file.type }, signal: AbortSignal.timeout(FILE_TIMEOUT_MS) })
+export const upload = (path: string, file: Blob, headers: Record<string, string> = {}) =>
+  request<unknown>(`storage/v1/object/${path}`, { method: 'POST', body: file, headers: { ...headers, 'Content-Type': file.type }, signal: AbortSignal.timeout(FILE_TIMEOUT_MS) })
 export const download = async (path: string) => (await call(`storage/v1/object/${path}`, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) })).blob()
 
 export const select = <T>(table: string, params: Record<string, string>, tokens?: Tokens) =>
