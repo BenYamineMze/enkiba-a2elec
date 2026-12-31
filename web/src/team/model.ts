@@ -1,0 +1,78 @@
+/** Lignes du serveur gardées sur le téléphone (colonnes utiles seulement). */
+interface Row { id: string; updated_at: string; deleted_at?: string | null; archived_at?: string | null }
+
+export interface Product extends Row {
+  name: string
+  category: string
+  description: string | null
+  qr_code: string | null
+  price: number
+  quantity: number
+  initial_stock: number
+  low_stock_threshold: number
+}
+
+export interface Client extends Row {
+  firstname: string | null
+  lastname: string | null
+  address: string | null
+  phone: string | null
+  email: string | null
+}
+
+export interface Sale extends Row {
+  seller_id: string
+  client_id: string | null
+  total_price: number
+  payment_method: string
+  has_negotiation: boolean
+  sale_date: string
+  source_quote_id: string | null
+}
+
+interface Line extends Row {
+  product_id: string
+  product_name: string
+  quantity: number
+  list_price: number
+  unit_price: number
+  total_price: number
+}
+export interface SaleItem extends Line { sale_id: string }
+export interface QuoteItem extends Line { quote_id: string }
+
+export interface SaleReturn extends Row {
+  sale_id: string
+  sale_item_id: string
+  product_id: string
+  quantity: number
+  refund_amount: number
+  created_by: string
+  created_at: string
+}
+
+export interface Quote extends Row {
+  seller_id: string
+  client_id: string | null
+  status: string
+  total_price: number
+  valid_until: string | null
+  notes: string | null
+  converted_sale_id: string | null
+  created_at: string
+}
+
+export interface Tables {
+  products: Product
+  clients: Client
+  sales: Sale
+  sale_items: SaleItem
+  sale_returns: SaleReturn
+  quotes: Quote
+  quote_items: QuoteItem
+}
+export type TableName = keyof Tables
+
+export interface ShopInfo { id: string; name: string; address: string | null; phone: string | null; email: string | null }
+export type Role = 'admin' | 'seller'
+export interface Membership { shop: ShopInfo; role: Role }

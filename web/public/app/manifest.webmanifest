@@ -1,0 +1,17 @@
+{
+  "id": "/app/",
+  "name": "Enkiba",
+  "short_name": "Enkiba",
+  "description": "Ventes et stock de la boutique, même sans réseau.",
+  "lang": "fr",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f4f8f6",
+  "theme_color": "#f4f8f6",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

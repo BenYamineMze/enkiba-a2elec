@@ -19,6 +19,14 @@
 		file_server
 	}
 
+	# App de l'équipe (PWA)
+	redir /app /app/
+	handle /app/* {
+		header Cache-Control no-cache
+		try_files {path} /app/index.html
+		file_server
+	}
+
 	# Une page par boutique : toute autre adresse sert l'application
 	handle {
 		header Cache-Control no-cache
