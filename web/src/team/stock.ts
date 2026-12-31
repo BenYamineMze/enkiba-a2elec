@@ -19,6 +19,9 @@ export function filterProducts(products: Product[], tab: StockTab, category: str
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 }
 
+/** Article portant ce code QR, à l'identique comme dans l'app Android. */
+export const findByQr = (products: Product[], code: string) => products.find((p) => p.qr_code?.trim() === code.trim() && code.trim() !== '')
+
 export const categoriesOf = (products: Product[]) =>
   [...new Set(products.map((p) => p.category.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
 

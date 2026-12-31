@@ -42,6 +42,7 @@ const ICONS = {
   key: <><circle {...s} cx="8" cy="12" r="4" /><path {...s} d="M12 12h9M18 12v3.500" /></>,
   city: <path {...f} fillRule="evenodd" d="M3.500 9.500h7V4h10v16.500h-17zM6 12.500v1.500h2v-1.500zM6 16v1.500h2V16zM13 7v1.500h1.500V7zM16.500 7v1.500H18V7zM13 11v1.500h1.500V11zM16.500 11v1.500H18V11zM13 15v1.500h1.500V15zM16.500 15v1.500H18V15z" />,
   globe: <><circle {...s} cx="12" cy="12" r="8.500" /><path {...s} d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17" /></>,
+  scan: <path {...s} d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13.500 8H16v3M8 13.500V16h3M13.500 13.500H16V16h-2.500z" />,
   share: <path {...s} d="M12 14V3.500M8.500 6.500 12 3l3.500 3.500M7.500 10H5.500v11h13V10h-2" />,
 } satisfies Record<string, ReactNode>
 

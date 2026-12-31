@@ -4,7 +4,7 @@ import { byDay, dayLabel, searchSales, thread, visibleSales } from './days'
 import { HttpError, NetworkError } from './http'
 import type { ChatMessage, Product, Sale, SaleReturn } from './model'
 import { describePending, messageEntry, retractEntry, returnEntry, saleEntry, withPending, type Entry, type Send, type ShopTables } from './outbox'
-import { filterProducts } from './stock'
+import { filterProducts, findByQr } from './stock'
 import { pushPending } from './sync'
 
 const who = { userId: 'moi', shopId: 'boutique' }
@@ -12,6 +12,12 @@ const product = (id: string, price: number, quantity: number, name = id) =>
   ({ id, name, category: 'Câbles', price, quantity, low_stock_threshold: 5, qr_code: `QR-${id}` }) as Product
 const line = (productId: string, unitPrice: number, quantity: number, listPrice = unitPrice): CartLine => ({ productId, name: productId, listPrice, unitPrice, quantity })
 const empty: ShopTables = { products: [product('a', 1000, 10), product('b', 500, 3)], clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [] }
+
+it("scan : l'article du code exact, jamais un code vide", () => {
+  const list = [product('a', 1, 1), { ...product('b', 1, 1), qr_code: null }, { ...product('c', 1, 1), qr_code: '' }]
+  expect(findByQr(list, ' QR-a ')?.id).toBe('a')
+  expect([findByQr(list, 'qr-a'), findByQr(list, ''), findByQr(list, 'QR')]).toEqual([undefined, undefined, undefined])
+})
 
 describe('panier', () => {
   it('réunit le même article au même prix et respecte le stock', () => {

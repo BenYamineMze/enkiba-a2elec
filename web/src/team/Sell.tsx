@@ -3,7 +3,9 @@ import { formatPrice } from '../format'
 import { cartTotal, discountRate, itemCount, lineTotal, needsConfirmation, parsePrice, quantityOf, setPrice, setQuantity, type CartLine } from './cart'
 import type { Product } from './model'
 import type { ClientInput } from './outbox'
+import { Icon } from './icons'
 import { PriceField, ProductRow } from './Products'
+import { Scanner } from './Scanner'
 import { categoriesOf, filterProducts } from './stock'
 import { Header, Search, Segmented, Sheet, Stepper, useMore } from './ui'
 
@@ -16,13 +18,17 @@ export function Sell({ products, cart, onCart, onOpen, onSubmit }: {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string | null>(null)
   const [checkout, setCheckout] = useState(false)
+  const [scanning, setScanning] = useState(false)
   const list = filterProducts(products, 'all', category, query)
   const [shown, more] = useMore(list, `${category} ${query}`)
   const count = itemCount(cart)
   return (
     <>
       <Header title="Nouvelle vente" back="#" />
-      <Search value={query} onChange={setQuery} label="Rechercher un article" />
+      <div className="finder">
+        <Search value={query} onChange={setQuery} label="Rechercher un article" />
+        <button className="square" type="button" aria-label="Scanner un code QR" onClick={() => setScanning(true)}><Icon name="scan" /></button>
+      </div>
       <div className="pills" role="group" aria-label="Catégorie">
         {[null, ...categoriesOf(products)].map((c) => <button key={c ?? ''} type="button" aria-pressed={c === category} onClick={() => setCategory(c)}>{c ?? 'Tout'}</button>)}
       </div>
@@ -35,6 +41,7 @@ export function Sell({ products, cart, onCart, onOpen, onSubmit }: {
           <span className="btn">Encaisser</span>
         </button>
       )}
+      {scanning && <Scanner products={products} onClose={() => setScanning(false)} onFound={(p) => { setScanning(false); onOpen(p) }} />}
       {checkout && count > 0 && <Checkout products={products} cart={cart} onCart={onCart} onSubmit={onSubmit} onClose={() => setCheckout(false)} />}
     </>
   )
