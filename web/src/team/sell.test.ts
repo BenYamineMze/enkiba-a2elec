@@ -11,7 +11,7 @@ const who = { userId: 'moi', shopId: 'boutique' }
 const product = (id: string, price: number, quantity: number, name = id) =>
   ({ id, name, category: 'Câbles', price, quantity, low_stock_threshold: 5, qr_code: `QR-${id}` }) as Product
 const line = (productId: string, unitPrice: number, quantity: number, listPrice = unitPrice): CartLine => ({ productId, name: productId, listPrice, unitPrice, quantity })
-const empty: ShopTables = { products: [product('a', 1000, 10), product('b', 500, 3)], clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [], product_costs: [], inventory_sessions: [], inventory_counts: [] }
+const empty: ShopTables = { products: [product('a', 1000, 10), product('b', 500, 3)], clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [], product_costs: [], sale_item_costs: [], inventory_sessions: [], inventory_counts: [] }
 
 it("scan : l'article du code exact, jamais un code vide", () => {
   const list = [product('a', 1, 1), { ...product('b', 1, 1), qr_code: null }, { ...product('c', 1, 1), qr_code: '' }]

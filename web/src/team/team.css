@@ -1,7 +1,7 @@
 /* App de l'équipe : mêmes couleurs que l'app Android (ui/theme/Color.kt) */
-:root{color-scheme:light;--green:#34c98b;--on-green:#0b3b27;--link:#0e7a4f;--bg:#f4f8f6;--card:#fff;--ink:#17241f;--mute:#5e6e68;--line:#e6eeea;--edge:#c3d3cc;--pill:#ddf5ea;--warn:#f0904a;--red:#b42f2f;
+:root{color-scheme:light;--green:#34c98b;--on-green:#0b3b27;--link:#0e7a4f;--bg:#f4f8f6;--card:#fff;--ink:#17241f;--mute:#5e6e68;--line:#e6eeea;--edge:#c3d3cc;--pill:#ddf5ea;--warn:#f0904a;--bar:#34c98b;--bar2:#f0904a;--red:#b42f2f;
 --mint:#ddf5ea;--on-mint:#2b5e49;--peach:#fde9d9;--on-peach:#8a4417;--sky:#e2eefb;--on-sky:#1f4e86;--lav:#ece7fb;--on-lav:#4a3393;--sand:#fff4d6;--on-sand:#6e5100;--danger:#fbe3e3;--on-danger:#b42f2f;--spot:#fff;--shadow:0 6px 22px -10px #0b3b2726}
-:root[data-theme=dark]{color-scheme:dark;--link:#6fddae;--bg:#0f1714;--card:#18221e;--ink:#e6efeb;--mute:#9db0a8;--line:#24302b;--edge:#4b5f57;--pill:#183a2c;--red:#f2a3a3;
+:root[data-theme=dark]{color-scheme:dark;--bar:#2cb67d;--bar2:#e07c34;--link:#6fddae;--bg:#0f1714;--card:#18221e;--ink:#e6efeb;--mute:#9db0a8;--line:#24302b;--edge:#4b5f57;--pill:#183a2c;--red:#f2a3a3;
 --mint:#183a2c;--on-mint:#bdefd7;--peach:#3d2a1c;--on-peach:#ffc9a3;--sky:#1c2e44;--on-sky:#b9d6f7;--lav:#2a2442;--on-lav:#d3c8f7;--sand:#3a3218;--on-sand:#f2dd9a;--danger:#3e1c1c;--on-danger:#f2a3a3;--spot:#ffffff1a;--shadow:none}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Plus Jakarta Sans Variable",system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -125,6 +125,19 @@ small.low,p.low{color:var(--on-peach)!important}small.out,p.out{color:var(--red)
 .qr{justify-items:center;text-align:center}.qr>svg{width:180px;height:180px;border-radius:14px;background:#fff;color:#000}.group.qr .quiet{width:auto;min-height:48px;padding:0 20px}
 progress{appearance:none;display:block;width:100%;height:10px;margin-top:12px;border:0;border-radius:9px;overflow:hidden;background:var(--card)}progress::-webkit-progress-bar{background:var(--card)}progress::-webkit-progress-value{background:var(--green)}progress::-moz-progress-bar{background:var(--green)}
 .recap p:not(.amount){font-size:14px}.none h2{color:var(--ink);margin-bottom:8px}
+
+/* Statistiques et clôture */
+.panel{display:grid;gap:12px;background:var(--card);border-radius:24px;padding:18px;box-shadow:var(--shadow)}.panel p:not([class]),.panel dt{color:var(--mute);font-size:14px}.panel h2{margin:0}.panel h2 small{float:right;font-weight:600;line-height:24px}
+.panel .amount{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.2}.panel h3{margin:4px 0 -4px;font-size:13px;color:var(--mute)}
+.panel dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}.panel dd{margin:2px 0 0;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.legend .dot{background:var(--bar2)}.legend .dot.cash{background:var(--bar)}
+.mid{justify-items:center;text-align:center;gap:6px}.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:4px 0}
+.gauge{width:min(230px,80%);margin-bottom:-56px}.gauge path{fill:none;stroke:var(--mint);stroke-width:18}.gauge .cash{stroke:var(--bar)}.gauge .transfer{stroke:var(--bar2)}
+.bars{display:grid;gap:9px}.bars li{display:grid;grid-template-columns:62px 1fr minmax(66px,auto);align-items:center;gap:10px;font-size:13px}.bars span{color:var(--mute);font-weight:600}.bars b{text-align:right}
+.bars li>i,.gone>i{display:block;height:10px;border-radius:4px;background:var(--mint)}.bars i i,.gone i i{display:block;height:100%;border-radius:4px;background:var(--bar)}
+.bars .best>i{background:var(--peach)}.bars .best i i,.gone .orange i{background:var(--bar2)}.gone .red i{background:var(--red)}
+.tops{display:grid;gap:9px}.tops li{display:flex;gap:10px;align-items:baseline;font-size:14px}.tops span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tops b{min-width:70px;text-align:right}
+.sales li>a.gone{display:grid;gap:8px}.gone>i{height:7px;background:var(--line)}
 
 /* Discussion : l'en-tête et la saisie restent en place, seul le fil défile */
 .screen:has(.chat){padding-bottom:0}

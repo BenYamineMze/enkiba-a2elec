@@ -1,5 +1,5 @@
 import { patchRow, only } from './account'
-import { request, select } from './http'
+import { download, HttpError, request, select, upload } from './http'
 import type { Role, ShopInfo } from './model'
 import { memberProblem, shopProblem, UserError, type MemberForm, type ShopForm } from './rules'
 
@@ -47,6 +47,23 @@ export const setVisibility = (productId: string, visible: boolean) =>
 
 export const validateInventory = (sessionId: string) => rpc<number>('validate_inventory', { p_session: sessionId })
 export const cancelInventory = (sessionId: string) => rpc('cancel_inventory', { p_session: sessionId })
+
+// --- Clôture de période
+
+export interface Closing { id: string; closed_until: string; sales_count: number; created_at: string; reopened_at: string | null }
+const closingPath = (shopId: string, id: string, ext: string) => `closings/${shopId}/${id}.${ext}`
+
+export const loadClosings = (shopId: string) =>
+  select<Closing>('period_closings', { shop_id: `eq.${shopId}`, select: 'id,closed_until,sales_count,created_at,reopened_at', order: 'closed_until.desc,created_at.desc' })
+export const uploadClosing = (shopId: string, id: string, ext: 'xlsx' | 'pdf', file: Blob) => upload(closingPath(shopId, id, ext), file)
+export async function downloadClosing(shopId: string, id: string, ext: 'xlsx' | 'pdf'): Promise<Blob> {
+  try { return await download(closingPath(shopId, id, ext)) } catch (e) {
+    throw e instanceof HttpError && [400, 404].includes(e.status) ? new UserError('Fichier introuvable sur le serveur') : e
+  }
+}
+/** `until` : fin exclue. Les ventes d'avant sont archivées. */
+export const closePeriod = (id: string, shopId: string, until: Date) => rpc<number>('close_period', { p_id: id, p_shop: shopId, p_until: until.toISOString() })
+export const reopenPeriod = (id: string) => rpc('reopen_period', { p_id: id })
 
 // --- Équipe
 

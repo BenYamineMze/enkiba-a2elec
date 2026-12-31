@@ -73,6 +73,10 @@ const KNOWN: Record<string, string> = {
   shop_suspended: 'Cette boutique est suspendue',
   shop_failed: "La boutique n'a pas pu être créée",
   invalid_input: 'Informations invalides',
+  already_closed: 'Cette période est déjà clôturée : choisissez une date plus récente',
+  future_date: 'La date de clôture doit être passée',
+  not_last: 'Seule la dernière clôture peut être rouverte',
+  not_found: 'Cette clôture a déjà été rouverte',
   'Inventaire clos ou introuvable': 'Cet inventaire a déjà été clos sur un autre appareil',
 }
 

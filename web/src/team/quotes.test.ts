@@ -11,7 +11,7 @@ import { pushPending } from './sync'
 const who = { userId: 'moi', shopId: 'boutique' }
 const product = (id: string, price: number, quantity: number) => ({ id, name: id, price, quantity, low_stock_threshold: 5 }) as Product
 const products = [product('a', 1000, 10), product('b', 500, 3)]
-const empty: ShopTables = { products, clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [], product_costs: [], inventory_sessions: [], inventory_counts: [] }
+const empty: ShopTables = { products, clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [], product_costs: [], sale_item_costs: [], inventory_sessions: [], inventory_counts: [] }
 const cart: CartLine[] = [
   { productId: 'a', name: 'Câble', listPrice: 1000, unitPrice: 1000, quantity: 2 },
   { productId: 'b', name: 'Prise', listPrice: 500, unitPrice: 400, quantity: 1 },
