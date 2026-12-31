@@ -7,7 +7,7 @@ import { goesWith } from './goesWith'
 import { Icon } from './Icon'
 import { Pick } from './Pick'
 import { Picture } from './Picture'
-import { cheapest, type Need } from './rooms'
+import { proposed, type Need } from './needs'
 
 interface Props {
   product: Product
@@ -59,7 +59,7 @@ export function ProductSheet({ product, products, shop, list, change, onOpen, on
 }
 
 function Companion({ need, list, change, onOpen }: { need: Need; list: List; change: Props['change']; onOpen: Props['onOpen'] }) {
-  const [product, setProduct] = useState(() => cheapest(need))
+  const [product, setProduct] = useState(() => proposed(need))
   const art = artFor(product.name, product.category)
   return (
     <li>

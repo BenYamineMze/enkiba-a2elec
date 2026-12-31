@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
-import type { RoomId } from './rooms'
+import { useId, type ReactNode } from 'react'
 
 // Maison en coupe, la nuit. Chaque forme garde sa vraie couleur dans --c : la pièce choisie
-// s'allume, les autres restent dans la pénombre (voir .maison dans styles.css).
+// s'allume, les autres restent dans la pénombre (voir house.css). Certains objets n'apparaissent
+// qu'avec leur projet : moulure, spots, gaine sous le toit…
 
 type Color = { c: string }
 const paint = (c: string) => ({ '--c': c }) as Record<string, string>
@@ -11,15 +11,16 @@ const Box = ({ at: [x, y, width, height], c, r }: Color & { at: [number, number,
 const Dot = ({ at: [cx, cy], c, r }: Color & { at: [number, number]; r: number }) => <circle className="o" style={paint(c)} {...{ cx, cy, r }} />
 const Shape = ({ d, c }: Color & { d: string }) => <path className="o" style={paint(c)} d={d} />
 
-interface Props { lit: RoomId; ready: RoomId[]; onPick: (id: RoomId) => void }
-interface PieceProps extends Props { id: RoomId; at: [number, number, number, number]; wall: string; floor: string; children: ReactNode }
+/** `lit` : pièce allumée ; `ready` : pièces à toucher ; `project` : projet choisi ; `shown` : projets affichés. */
+interface Props { lit: string; ready: string[]; project: string; shown: string[]; onPick: (id: string) => void }
+interface PieceProps extends Props { id: string; at: [number, number, number, number]; wall: string; floor: string; children: ReactNode }
 
 function Piece({ id, at: [x, y, w, h], wall, floor, lit, ready, onPick, children }: PieceProps) {
-  const usable = ready.includes(id)
+  const usable = ready.includes(id), clip = useId()
   return (
     <g className={`piece${lit === id ? ' on' : ''}${usable ? ' usable' : ''}`} onClick={usable ? () => onPick(id) : undefined}>
-      <clipPath id={`piece-${id}`}><rect x={x} y={y} width={w} height={h} rx="8" /></clipPath>
-      <g clipPath={`url(#piece-${id})`}>
+      <clipPath id={clip}><rect x={x} y={y} width={w} height={h} rx="8" /></clipPath>
+      <g clipPath={`url(#${clip})`}>
         <Box at={[x, y, w, h]} c={wall} r={0} />
         {children}
         <Box at={[x, y + h - 12, w, 12]} c={floor} r={0} />
@@ -34,16 +35,22 @@ export const HouseDrawing = (props: Props) => (
     <g fill="#fff" opacity=".55">{[[70, 60], [160, 28], [560, 46], [726, 120], [28, 136], [640, 22]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.8" />)}</g>
     <path fill="#fff4d6" d="M690 40a26 26 0 1 0 22 40 22 22 0 1 1-22-40z" />
     <ellipse cx="380" cy="506" rx="372" ry="20" fill="#124d34" />
-    <g fill="#1b5c41"><circle cx="26" cy="440" r="26" /><circle cx="734" cy="446" r="26" /></g>
-    <path d="M26 440v64M734 446v58" stroke="#07301f" strokeWidth="5" />
+    <Outside {...props} />
     <path fill="#d9743a" d="M556 60h40v72h-40z" />
     <path fill="#f0904a" stroke="#f0904a" strokeWidth="16" strokeLinejoin="round" d="M42 170L380 40l338 130z" />
-    <circle cx="380" cy="116" r="25" fill="#eaf4ef" /><circle cx="380" cy="116" r="18" fill="#0f4630" />
-    <path d="M380 98v36M362 116h36" stroke="#eaf4ef" strokeWidth="4" />
+    {props.shown.includes('gaine') ? <Attic {...props} /> : <>
+      <circle cx="380" cy="116" r="25" fill="#eaf4ef" /><circle cx="380" cy="116" r="18" fill="#0f4630" />
+      <path d="M380 98v36M362 116h36" stroke="#eaf4ef" strokeWidth="4" />
+    </>}
     <rect x="60" y="172" width="640" height="332" rx="14" fill="#eaf4ef" />
     <Piece id="chambre" at={[74, 186, 300, 140]} wall="#ece7fb" floor="#d9a566" {...props}>
       <Box at={[150, 204, 58, 38]} c="#ffffff" r={4} />
       <Shape d="M154 238l16-18 12 11 8-7 14 14z" c="#34c98b" />
+      {props.shown.includes('moulure') && <>
+        <Box at={[74, 192, 262, 8]} c="#ffffff" r={2} /><Box at={[74, 198, 262, 2]} c="#b9bcc9" r={0} />
+        <Box at={[226, 192, 8, 40]} c="#ffffff" r={1} /><Box at={[232, 200, 2, 32]} c="#b9bcc9" r={0} />
+        <Box at={[218, 230, 24, 24]} c="#ffffff" r={5} /><Dot at={[226, 242]} c="#17241f" r={2.4} /><Dot at={[234, 242]} c="#17241f" r={2.4} />
+      </>}
       <Box at={[98, 238, 12, 76]} c="#d9a566" r={4} />
       <Box at={[106, 276, 142, 26]} c="#ffffff" r={8} />
       <Box at={[114, 262, 42, 20]} c="#fde9d9" r={8} />
@@ -83,6 +90,10 @@ export const HouseDrawing = (props: Props) => (
       <Box at={[443, 293, 6, 22]} c="#17241f" r={1} />
       <Box at={[430, 310, 32, 5]} c="#17241f" r={2} />
       <path className="wire" d="M419 306v6h120v-46" />
+      {props.shown.includes('rallonge') && <>
+        <path className="cord" d="M590 306c14 0 12-10 26-10" /><Box at={[540, 299, 50, 13]} c="#ffffff" r={4} />
+        {[551, 565, 579].map((x) => <Dot key={x} at={[x, 305.5]} c="#17241f" r={2.6} />)}
+      </>}
       <Box at={[408, 284, 22, 22]} c="#ffffff" r={6} />
       <Box at={[414, 291, 10, 8]} c="#17241f" r={1.5} />
     </Piece>
@@ -91,7 +102,10 @@ export const HouseDrawing = (props: Props) => (
       <Dot at={[121, 383]} c="#f0904a" r={9} />
       <Box at={[262, 392, 14, 18]} c="#ffffff" r={4} />
       <Box at={[266, 396, 6, 10]} c="#f0904a" r={2} />
-      <path className="ray" d="M160 404h54l44 84H116z" />
+      {props.shown.includes('lumiere') && [106, 146, 230, 272].map((x) => <g key={x}>
+        <path className={props.project === 'lumiere' ? 'ray' : 'ray never'} d={`M${x - 8} 344h16l22 144h-60z`} /><Box at={[x - 11, 338, 22, 6]} c="#ffffff" r={2} />
+      </g>)}
+      <path className={props.project === 'lumiere' ? 'ray never' : 'ray'} d="M160 404h54l44 84H116z" />
       <path d="M187 336v36" stroke="#07251a" strokeWidth="4" />
       <Box at={[180, 368, 14, 10]} c="#d9a566" r={3} />
       <Shape d="M160 404c0-16 9-27 20-27h14c11 0 20 11 20 27z" c="#34c98b" />
@@ -151,7 +165,41 @@ export const HouseDrawing = (props: Props) => (
       <Box at={[602, 404, 7, 18]} c="#e2eefb" r={1.5} />
       <Box at={[604, 410, 3, 6]} c="#17241f" r={1} />
       <Box at={[566, 428, 44, 6]} c="#c9d5cf" r={2} />
+      {props.shown.includes('allumer') && <>
+        <path className={props.project === 'allumer' ? 'ray' : 'ray never'} d="M644 366h20l30 120h-80z" /><Shape d="M642 366a12 12 0 0 1 24 0z" c="#34c98b" /><Box at={[652, 338, 4, 17]} c="#17241f" r={0} />
+        <Box at={[618, 448, 10, 16]} c="#ffffff" r={2} /><Dot at={[623, 456]} c="#f0904a" r={2.6} />
+      </>}
       <Box at={[554, 470, 70, 12]} c="#a8744a" r={3} />
     </Piece>
   </svg>
 )
+
+const state = (id: string, { lit, ready }: Props) => `piece${lit === id ? ' on' : ''}${ready.includes(id) ? ' usable' : ''}`
+
+const Outside = (props: Props) => (
+  <g className={state('dehors', props)} onClick={props.ready.includes('dehors') ? () => props.onPick('dehors') : undefined}>
+    {[[26, 440], [734, 446]].map(([x, y]) => <g key={x}><path className="stem" d={`M${x} ${y}V504`} /><Dot at={[x!, y!]} c="#34c98b" r={26} /></g>)}
+    {props.shown.includes('dehors') && <>
+      <path className={props.project === 'dehors' ? 'ray' : 'ray never'} d="M704 330h20l34 172h-54z" />
+      <Box at={[698, 306, 14, 6]} c="#c9d5cf" r={2} /><Shape d="M702 330l5-20h14l5 20z" c="#ffd25e" />
+    </>}
+  </g>
+)
+
+/** Combles : la gaine et les boîtes qu'on ne voit plus une fois le mur refermé. */
+const Attic = (props: Props) => {
+  const clip = useId()
+  return (
+    <g className={state('combles', props)} onClick={() => props.onPick('combles')}>
+      <clipPath id={clip}><path d="M186 162L372 78q8-3 16 0L574 162z" /></clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <Box at={[180, 60, 400, 110]} c="#fde9d9" r={0} />
+        {[262, 498].map((x) => <Box key={x} at={[x - 5, 60, 10, 100]} c="#d9a566" r={0} />)}
+        <path className="duct" d="M196 146H330q14 0 14-14v-4q0-14 14-14h44q14 0 14 14v4q0 14 14 14H566" />
+        <Box at={[362, 98, 36, 32]} c="#ffffff" r={4} /><Box at={[367, 103, 26, 22]} c="#e6e7e9" r={2} />
+        {[[300, 146], [460, 146]].map(([x, y]) => <Box key={x} at={[x! - 11, y! - 11, 22, 22]} c="#a9301f" r={5} />)}
+        <Box at={[180, 156, 400, 8]} c="#d9a566" r={0} />
+      </g>
+    </g>
+  )
+}

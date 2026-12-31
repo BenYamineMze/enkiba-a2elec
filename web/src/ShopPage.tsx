@@ -80,7 +80,7 @@ export function ShopPage({ shop, products }: Storefront) {
       <main>
         {cats.length > 1 && <Aisles cats={cats} onPick={(name) => { pick(name); scrollTo('articles') }} />}
 
-        <House products={products} onAdd={(ids) => ids.forEach((id) => change(id, 1))} onList={() => setListOpen(true)} />
+        <House house={shop.house} products={products} onAdd={(ids) => ids.forEach((id) => change(id, 1))} onList={() => setListOpen(true)} />
 
         <section id="articles" className="wrap">
           <div className="head"><h2 aria-live="polite">{heading}</h2></div>

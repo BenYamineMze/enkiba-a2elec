@@ -12,6 +12,8 @@ export interface Shop {
   location?: Place | null
   /** Messages en cours, dans l'ordre choisi. */
   announcements?: string[]
+  /** Maison interactive réglée par la boutique (voir readHouse) ; null : celle d'origine. */
+  house?: unknown
 }
 
 export interface Product {
