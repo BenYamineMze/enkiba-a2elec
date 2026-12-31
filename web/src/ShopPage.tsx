@@ -248,10 +248,32 @@ function Contact({ shop }: { shop: Shop }) {
         {shop.hours && <div><h3>Horaires</h3><p>{shop.hours}</p></div>}
       </div>
       <div className="word" aria-hidden="true" style={{ fontSize: `clamp(56px, ${Math.min(31, 178 / Math.max(shop.name.length, 1)).toFixed(1)}vw, 480px)` }}>{shop.name}</div>
-      <div className="by"><span><img src="/favicon.svg" width="26" height="26" alt="" />Boutique gérée avec Enkiba</span></div>
+      <div className="by"><span><img src="/favicon.svg" width="26" height="26" alt="" />Boutique gérée avec Enkiba</span><Credits /></div>
     </footer>
   )
 }
+
+const BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/deed.fr'
+const COMMONS = 'https://commons.wikimedia.org/wiki/File:'
+/** Photos d'articles prises sur Wikimedia Commons, dont la licence demande de citer l'auteur. */
+const CREDITS = [
+  { what: 'Disjoncteur', by: 'Ezodil', file: '885555054_w640_h640_avtomaticheskij-vyklyuchatel-ekf.jpg', license: 'CC BY-SA 4.0', terms: BY_SA },
+  { what: 'Borne Wago', by: 'Lucasbosch', file: 'Wago_221-413_splicing_connector_with_stranded_wire.jpg', license: 'CC BY-SA 4.0', terms: BY_SA },
+  { what: 'Chevilles', by: 'Retama', file: 'Tacos_material_macizo.JPG', license: 'CC BY-SA 4.0', terms: BY_SA },
+  { what: 'Prise RJ45', by: 'www.heimnetzwerke.net', file: 'Network_socket_with_two_RJ45_sockets_(CAT6).jpg', license: 'CC BY 4.0', terms: 'https://creativecommons.org/licenses/by/4.0/deed.fr' },
+]
+
+const Credits = () => (
+  <details className="credits">
+    <summary>Crédits photo</summary>
+    <p>Certaines photos d'articles viennent de Wikimedia Commons. Elles ont été recadrées et réduites.</p>
+    <ul>
+      {CREDITS.map((c) => (
+        <li key={c.file}><a href={COMMONS + c.file} target="_blank" rel="noopener">{c.what}</a>, {c.by}, <a href={c.terms} target="_blank" rel="noopener">{c.license}</a></li>
+      ))}
+    </ul>
+  </details>
+)
 
 /** Fenêtre native : Échap, focus et arrière-plan gérés par le navigateur. */
 function Modal({ label, className, onClose, children }: { label: string; className?: string; onClose: () => void; children: (close: () => void) => ReactNode }) {
