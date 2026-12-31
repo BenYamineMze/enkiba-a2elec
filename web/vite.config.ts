@@ -40,6 +40,8 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), serviceWorker()],
+  // jsPDF ne s'en sert que pour convertir du HTML ou du SVG en PDF : inutile ici, et lourd à garder hors ligne
+  resolve: { alias: Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((name) => [name, at('src/team/unused.ts')])) },
   server: { port: 5180 },
   build: { rollupOptions: { input: { site: at('index.html'), app: at('app/index.html') } } },
   test: { environment: 'node' },

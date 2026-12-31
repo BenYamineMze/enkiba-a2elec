@@ -4,22 +4,28 @@ import { isSuperAdmin } from './admin'
 import { BottomBar, type Tab } from './BottomBar'
 import { itemCount, type CartLine } from './cart'
 import { Chat } from './Chat'
+import { nameOf } from './days'
+import { invoicePaper, quotePaper, type Paper } from './documents'
 import { shortRef } from './figures'
 import { History, SaleDetail } from './History'
 import { Home } from './Home'
 import { Login } from './Login'
 import { Menu } from './Menu'
-import type { SaleItem } from './model'
-import { messageEntry, retractEntry, returnEntry, saleEntry, type ClientInput } from './outbox'
+import type { Client, Quote, Sale, SaleItem } from './model'
+import { messageEntry, quoteEditEntry, quoteEntry, retractEntry, returnEntry, saleEntry, type ClientInput, type QuoteEdit } from './outbox'
 import { LockScreen, PinSettings, useLock } from './LockScreens'
 import { NewShop, ShopAdmin, Shops } from './Platform'
 import { ItemSheet, Products } from './Products'
 import { usePwa } from './pwa'
+import { QuoteDetail } from './QuoteScreens'
+import { quoteRef } from './quotes'
 import { Sell, type Payment } from './Sell'
 import { getSession, patchSession, subscribeSession, type Session } from './session'
+import { ShareSheet } from './ShareSheet'
 import { ShopChoice } from './ShopChoice'
 import { ShopSettings, Storefront } from './ShopSettings'
 import { MemberDetail, NewMember, Team } from './Team'
+import { leaveTo } from './ui'
 import { useShop } from './useShop'
 import { firstName } from './user'
 
@@ -52,14 +58,14 @@ const SETTINGS = {
   profil: 'all', 'mot-de-passe': 'all', pin: 'all', boutique: 'admin', vitrine: 'admin', equipe: 'admin', boutiques: 'super',
 } as const
 type Setting = keyof typeof SETTINGS
-type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | Setting; id?: string }
-const VIEWS = ['produits', 'vendre', 'historique', 'stats', 'discussion'] as const
+type View = { name: Tab | 'vendre' | 'discussion' | 'vente' | 'devis' | Setting; id?: string }
+const VIEWS = ['produits', 'vendre', 'historique', 'devis', 'stats', 'discussion'] as const
 const isSetting = (name: string | undefined): name is Setting => name !== undefined && Object.hasOwn(SETTINGS, name)
 
 /** L'écran est dans l'adresse (#produits, #vente/<id>) : le bouton retour du téléphone fonctionne. */
 function viewOf(hash: string): View {
   const [name, id] = hash.replace('#', '').split('/')
-  if (name === 'vente' && id) return { name, id }
+  if ((name === 'vente' || name === 'devis') && id) return { name, id }
   if (isSetting(name)) return { name, id }
   return { name: VIEWS.find((v) => v === name) ?? 'accueil' }
 }
@@ -85,6 +91,7 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
   const [cart, setCart] = useState<CartLine[]>([])
   const [item, setItem] = useState<string | null>(null)
   const [toast, setToast] = useState('')
+  const [paper, setPaper] = useState<Paper | null>(null)
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(''), 4000)
@@ -101,12 +108,40 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
   const opened = data?.products.find((p) => p.id === item)
   const stockOf = (id: string) => data?.products.find((p) => p.id === id)?.quantity ?? 0
 
+  const later = () => (navigator.onLine ? '' : ', à envoyer au retour du réseau')
+  const around = (client: Client | null, seller: string) => ({ shop: session.shop!, client, seller: nameOf(shop.people, seller) })
   const sell = async (payment: Payment, client: ClientInput | null) => {
     const { id, entry } = saleEntry(author, cart, data?.products ?? [], payment, client)
     await shop.write(entry)
     setCart([])
-    setToast(`Vente #${shortRef(id)} enregistrée${navigator.onLine ? '' : ', à envoyer au retour du réseau'}`)
+    setToast(`Vente #${shortRef(id)} enregistrée${later()}`)
+    // Avec un client, la facture est proposée tout de suite, comme dans l'app Android
+    const { rows } = entry
+    if (rows.clients) setPaper(invoicePaper(rows.sales![0]!, rows.sale_items!, [], around(rows.clients[0]!, userId)))
   }
+  const makeQuote = async (client: ClientInput) => {
+    const { quote, entry } = quoteEntry(author, cart, data?.products ?? [], client)
+    await shop.write(entry)
+    setCart([])
+    setToast(`Devis ${quoteRef(quote.id)} enregistré${later()}`)
+    setPaper(quotePaper(quote, entry.rows.quote_items!, around(entry.rows.clients![0]!, userId)))
+  }
+  const editQuote = async (quote: Quote, change: QuoteEdit['change'], message: string) => {
+    await shop.write(quoteEditEntry(quote.id, change))
+    setToast(message)
+    if (change.deleted_at) leaveTo('devis')
+  }
+  const convert = async (quote: Quote, payment: Payment) => {
+    const lines = (data?.quote_items ?? []).filter((i) => i.quote_id === quote.id)
+      .map((i): CartLine => ({ productId: i.product_id, name: i.product_name, listPrice: i.list_price, unitPrice: i.unit_price, quantity: i.quantity }))
+    const { id, entry } = saleEntry(author, lines, data?.products ?? [], payment, null, new Date(), quote)
+    await shop.write(entry)
+    setToast(`Vente #${shortRef(id)} enregistrée${later()}`)
+    leaveTo(`vente/${id}`)
+  }
+  const clientOf = (id: string | null) => data?.clients.find((c) => c.id === id) ?? null
+  const shareSale = (s: Sale) => setPaper(invoicePaper(s, data!.sale_items.filter((i) => i.sale_id === s.id), data!.sale_returns, around(clientOf(s.client_id), s.seller_id)))
+  const shareQuote = (q: Quote) => setPaper(quotePaper(q, data!.quote_items.filter((i) => i.quote_id === q.id), around(clientOf(q.client_id), q.seller_id)))
   const giveBack = async (line: SaleItem, quantity: number) => {
     await shop.write(returnEntry(author, line, quantity, stockOf(line.product_id)))
     setToast('Retour enregistré')
@@ -149,14 +184,17 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
     }
     switch (view.name) {
       case 'produits': return <Products products={data.products} isAdmin={isAdmin} cart={cart} onOpen={(p) => setItem(p.id)} />
-      case 'vendre': return <Sell products={data.products} cart={cart} onCart={setCart} onOpen={(p) => setItem(p.id)} onSubmit={sell} />
-      case 'historique': return <History data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} />
-      case 'vente': return <SaleDetail key={view.id} id={view.id!} data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} onReturn={giveBack} />
+      case 'vendre': return <Sell products={data.products} cart={cart} onCart={setCart} onOpen={(p) => setItem(p.id)} onSell={sell} onQuote={makeQuote} />
+      case 'devis':
+        if (view.id) return <QuoteDetail key={view.id} id={view.id} data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} onShare={shareQuote} onEdit={editQuote} onConvert={convert} />
+        return <History tab="devis" data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} />
+      case 'historique': return <History tab="historique" data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} />
+      case 'vente': return <SaleDetail key={view.id} id={view.id!} data={data} pending={shop.pending} people={shop.people} sellerId={sellerId} onReturn={giveBack} onShare={shareSale} />
       case 'discussion': return <Chat shop={shop} userId={session.userId} isAdmin={isAdmin} shopName={session.shop!.name} onSend={send} onRetract={(id) => shop.write(retractEntry(id))} />
     }
   }
   // Ces écrans s'ouvrent par-dessus les autres : la barre laisse la place au panier ou à la saisie
-  const tab = TABS.find((t) => t === view.name) ?? null
+  const tab = view.name === 'devis' && !view.id ? 'historique' : TABS.find((t) => t === view.name) ?? null
   return (
     <>
       <main className="screen">
@@ -166,11 +204,18 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
             <button type="button" onClick={pwa.applyUpdate}>Mettre à jour</button>
           </div>
         )}
+        {shop.undone.length > 0 && (
+          <div className="notice" role="status">
+            <span>{shop.undone.map(quoteRef).join(', ')} : déjà converti en vente sur un autre appareil. La vente en double faite ici a été annulée.</span>
+            <button type="button" onClick={shop.forgetUndone}>Compris</button>
+          </div>
+        )}
         {screen()}
       </main>
       {(tab || (!shop.ready && !isSetting(view.name))) && <BottomBar tab={tab ?? 'accueil'} isAdmin={isAdmin} cartCount={itemCount(cart)} />}
-      <p className={`toast${toast ? ' on' : ''}${isSetting(view.name) ? ' low' : ''}`} role="status">{toast}</p>
+      <p className={`toast${toast ? ' on' : ''}${isSetting(view.name) || view.id ? ' down' : ''}`} role="status">{toast}</p>
       {opened && <ItemSheet key={opened.id} product={opened} cart={cart} onAdd={(lines, p) => { setCart(lines); setToast(`${p.name} ajouté au panier`) }} onClose={() => setItem(null)} />}
+      {paper && <ShareSheet paper={paper} onClose={() => setPaper(null)} />}
       {menu && <Menu session={session} shop={shop} pwa={pwa} onClose={() => setMenu(false)} />}
     </>
   )

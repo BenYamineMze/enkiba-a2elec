@@ -3,11 +3,12 @@ import { formatPrice } from '../format'
 import { byDay, nameOf, returnedOf, searchSales, visibleSales, type NetSale } from './days'
 import { paymentLabel, saleMoment, shortRef } from './figures'
 import { Icon } from './icons'
-import type { Client, People, SaleItem } from './model'
+import type { People, Sale, SaleItem } from './model'
 import type { Entry, ShopTables } from './outbox'
-import { Header, Search, Sheet, Stepper, useMore } from './ui'
+import { QuoteList } from './QuoteScreens'
+import { clientName } from './quotes'
+import { Header, Search, Segmented, Sheet, Stepper, leaveTo, useMore } from './ui'
 
-const clientName = (c: Client) => `${c.firstname ?? ''} ${c.lastname ?? ''}`.trim()
 /** Ventes pas encore reçues par le serveur. */
 const waitingSales = (pending: Entry[]) => new Set(pending.flatMap((e) => e.rows.sales?.map((s) => s.id) ?? []))
 
@@ -25,7 +26,21 @@ export const SaleRow = ({ sale: s, seller, waiting }: { sale: NetSale; seller?: 
   </li>
 )
 
-export function History({ data, pending, people, sellerId }: { data: ShopTables; pending: Entry[]; people: People; sellerId: string | null }) {
+interface ListProps { data: ShopTables; pending: Entry[]; people: People; sellerId: string | null }
+
+/** Ventes et devis ; l'onglet ouvert est dans l'adresse (#historique, #devis). */
+export function History({ tab, ...list }: ListProps & { tab: 'historique' | 'devis' }) {
+  const all = list.sellerId === null
+  return (
+    <>
+      <Header title="Historique" subtitle={tab === 'devis' ? (all ? 'Tous les devis de la boutique' : 'Mes devis') : all ? 'Toutes les ventes de la boutique' : 'Mes ventes'} />
+      <Segmented label="Historique" value={tab} onChange={leaveTo} options={{ historique: 'Ventes', devis: 'Devis' }} />
+      {tab === 'devis' ? <QuoteList {...list} /> : <SaleList {...list} />}
+    </>
+  )
+}
+
+function SaleList({ data, pending, people, sellerId }: ListProps) {
   const [query, setQuery] = useState('')
   const sales = useMemo(() => visibleSales(data.sales, data.sale_returns, sellerId), [data, sellerId])
   const clients = useMemo(() => new Map(data.clients.map((c) => [c.id, clientName(c)])), [data])
@@ -36,7 +51,6 @@ export function History({ data, pending, people, sellerId }: { data: ShopTables;
   const waiting = waitingSales(pending)
   return (
     <>
-      <Header title="Historique" subtitle={sellerId === null ? 'Toutes les ventes de la boutique' : 'Mes ventes'} />
       <Search value={query} onChange={setQuery} label="Référence, vendeur ou client" />
       {found.length === 0 && <p className="none">{sales.length === 0 ? "Aucune vente pour l'instant." : 'Aucune vente ne correspond à la recherche.'}</p>}
       {byDay(shown, (s) => s.sale_date).map((g) => (
@@ -50,8 +64,8 @@ export function History({ data, pending, people, sellerId }: { data: ShopTables;
   )
 }
 
-export function SaleDetail({ id, data, pending, people, sellerId, onReturn }: {
-  id: string; data: ShopTables; pending: Entry[]; people: People; sellerId: string | null; onReturn: (item: SaleItem, quantity: number) => Promise<void>
+export function SaleDetail({ id, data, pending, people, sellerId, onReturn, onShare }: {
+  id: string; data: ShopTables; pending: Entry[]; people: People; sellerId: string | null; onReturn: (item: SaleItem, quantity: number) => Promise<void>; onShare: (s: Sale) => void
 }) {
   const [giveBack, setGiveBack] = useState<SaleItem | null>(null)
   const sale = visibleSales(data.sales, data.sale_returns, sellerId).find((s) => s.id === id)
@@ -75,7 +89,7 @@ export function SaleDetail({ id, data, pending, people, sellerId, onReturn }: {
         <dl>
           <div><dt>Paiement</dt><dd>{paymentLabel(sale.payment_method)}</dd></div>
           <div><dt>Date</dt><dd>{saleMoment(sale.sale_date)}</dd></div>
-          <div><dt>Client</dt><dd>{(client && clientName(client)) || '—'}</dd></div>
+          <div><dt>Client</dt><dd>{clientName(client) || '—'}</dd></div>
           <div><dt>Vendeur</dt><dd>{nameOf(people, sale.seller_id)}</dd></div>
         </dl>
       </section>
@@ -100,6 +114,7 @@ export function SaleDetail({ id, data, pending, people, sellerId, onReturn }: {
           })}
         </ul>
       </section>
+      <button className="btn" type="button" disabled={items.length === 0} onClick={() => onShare(sale)}>Facture PDF et partage</button>
       {giveBack && <ReturnSheet item={giveBack} max={left} onConfirm={(n) => onReturn(giveBack, n)} onClose={() => setGiveBack(null)} />}
     </>
   )

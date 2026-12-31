@@ -11,7 +11,7 @@ const who = { userId: 'moi', shopId: 'boutique' }
 const product = (id: string, price: number, quantity: number, name = id) =>
   ({ id, name, category: 'Câbles', price, quantity, low_stock_threshold: 5, qr_code: `QR-${id}` }) as Product
 const line = (productId: string, unitPrice: number, quantity: number, listPrice = unitPrice): CartLine => ({ productId, name: productId, listPrice, unitPrice, quantity })
-const empty: ShopTables = { products: [product('a', 1000, 10), product('b', 500, 3)], clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [] }
+const empty: ShopTables = { products: [product('a', 1000, 10), product('b', 500, 3)], clients: [], sales: [], sale_items: [], sale_returns: [], chat_messages: [], quotes: [], quote_items: [] }
 
 it("scan : l'article du code exact, jamais un code vide", () => {
   const list = [product('a', 1, 1), { ...product('b', 1, 1), qr_code: null }, { ...product('c', 1, 1), qr_code: '' }]
@@ -92,6 +92,7 @@ describe('envoi de la file', () => {
       pending: async function () { return [...this.list] },
       settle: async function (e: Entry) { this.settled.push(e.seq!); this.list = this.list.filter((x) => x.seq !== e.seq) },
       markRejected: async function (e: Entry, error: string) { this.list = this.list.map((x) => (x.seq === e.seq ? { ...x, error } : x)) },
+      undo: async function () { throw new Error("aucun devis ici") },
     }
   }
   const sale = () => saleEntry(who, [line('a', 1000, 1)], empty.products, 'espece', null).entry

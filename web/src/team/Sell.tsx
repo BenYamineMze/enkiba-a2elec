@@ -10,10 +10,10 @@ import { categoriesOf, filterProducts } from './stock'
 import { Header, Search, Segmented, Sheet, Stepper, useMore } from './ui'
 
 export type Payment = 'espece' | 'virement'
-type Submit = (payment: Payment, client: ClientInput | null) => Promise<void>
+interface Actions { onSell: (payment: Payment, client: ClientInput | null) => Promise<void>; onQuote: (client: ClientInput) => Promise<void> }
 
-export function Sell({ products, cart, onCart, onOpen, onSubmit }: {
-  products: Product[]; cart: CartLine[]; onCart: (lines: CartLine[]) => void; onOpen: (p: Product) => void; onSubmit: Submit
+export function Sell({ products, cart, onCart, onOpen, ...actions }: Actions & {
+  products: Product[]; cart: CartLine[]; onCart: (lines: CartLine[]) => void; onOpen: (p: Product) => void
 }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string | null>(null)
@@ -42,19 +42,23 @@ export function Sell({ products, cart, onCart, onOpen, onSubmit }: {
         </button>
       )}
       {scanning && <Scanner products={products} onClose={() => setScanning(false)} onFound={(p) => { setScanning(false); onOpen(p) }} />}
-      {checkout && count > 0 && <Checkout products={products} cart={cart} onCart={onCart} onSubmit={onSubmit} onClose={() => setCheckout(false)} />}
+      {checkout && count > 0 && <Checkout products={products} cart={cart} onCart={onCart} {...actions} onClose={() => setCheckout(false)} />}
     </>
   )
 }
 
 const NOBODY: ClientInput = { lastname: '', firstname: '', phone: '', address: '', email: '' }
 
-function Checkout({ products, cart, onCart, onSubmit, onClose }: { products: Product[]; cart: CartLine[]; onCart: (l: CartLine[]) => void; onSubmit: Submit; onClose: () => void }) {
+function Checkout({ products, cart, onCart, onSell, onQuote, onClose }: Actions & { products: Product[]; cart: CartLine[]; onCart: (l: CartLine[]) => void; onClose: () => void }) {
+  const [mode, setMode] = useState<'sale' | 'quote'>('sale')
   const [payment, setPayment] = useState<Payment>('espece')
-  const [client, setClient] = useState<ClientInput | null>(null)
+  const [input, setClient] = useState<ClientInput | null>(null)
   const [deal, setDeal] = useState<CartLine | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const quoting = mode === 'quote'
+  // Un devis est toujours au nom d'un client
+  const client = input ?? (quoting ? NOBODY : null)
   // Deux touches rapprochées ne font jamais deux ventes
   const busy = useRef(false)
   const stockOf = (l: CartLine) => products.find((p) => p.id === l.productId)?.quantity ?? l.quantity
@@ -63,8 +67,8 @@ function Checkout({ products, cart, onCart, onSubmit, onClose }: { products: Pro
     if (client && !client.lastname.trim()) { setError('Le nom du client est obligatoire'); return }
     busy.current = true
     setSaving(true)
-    try { await onSubmit(payment, client) } catch {
-      setError("La vente n'a pas pu être enregistrée sur cet appareil. Le panier est gardé : réessayez.")
+    try { await (quoting ? onQuote(client!) : onSell(payment, client)) } catch {
+      setError(`${quoting ? "Le devis n'a pas pu être enregistré" : "La vente n'a pas pu être enregistrée"} sur cet appareil. Le panier est gardé : réessayez.`)
       busy.current = false
       setSaving(false)
     }
@@ -73,12 +77,13 @@ function Checkout({ products, cart, onCart, onSubmit, onClose }: { products: Pro
     <label>{label}<input {...props} autoComplete="off" value={client![key]} onChange={(e) => { setClient({ ...client!, [key]: e.target.value }); setError('') }} /></label>
   )
   return (
-    <Sheet label="Encaisser la vente" onClose={onClose}>
+    <Sheet label={quoting ? 'Établir un devis' : 'Encaisser la vente'} onClose={onClose}>
       {() => deal
         ? <Deal line={deal} onDone={(price) => { if (price !== null) onCart(setPrice(cart, deal, price)); setDeal(null) }} />
         : (
           <form className="pay" onSubmit={(e) => { e.preventDefault(); void submit() }}>
-            <h1>Encaisser la vente</h1>
+            <h1>{quoting ? 'Établir un devis' : 'Encaisser la vente'}</h1>
+            <Segmented label="Document" value={mode} onChange={(m) => { setMode(m); setError('') }} options={{ sale: 'Vente', quote: 'Devis' }} />
             <ul className="group">
               {cart.map((l) => (
                 <li key={`${l.productId} ${l.unitPrice}`} className="cartline">
@@ -92,19 +97,21 @@ function Checkout({ products, cart, onCart, onSubmit, onClose }: { products: Pro
               ))}
             </ul>
             <p className="line total"><span>Total</span><b>{formatPrice(cartTotal(cart))} KMF</b></p>
-            <Segmented label="Paiement" value={payment} onChange={setPayment} options={{ espece: 'Espèces', virement: 'Virement' }} />
+            {quoting
+              ? <p>Le devis est valable 30 jours. Le stock ne bouge pas.</p>
+              : <Segmented label="Paiement" value={payment} onChange={setPayment} options={{ espece: 'Espèces', virement: 'Virement' }} />}
             {client
               ? (
                 <fieldset className="client">
                   <legend>Client</legend>
                   {field('lastname', 'Nom', { required: true })}{field('firstname', 'Prénom')}
                   {field('phone', 'Téléphone', { type: 'tel' })}{field('address', 'Adresse')}{field('email', 'E-mail', { type: 'email' })}
-                  <button className="quiet" type="button" onClick={() => { setClient(null); setError('') }}>Vente sans client</button>
+                  {!quoting && <button className="quiet" type="button" onClick={() => { setClient(null); setError('') }}>Vente sans client</button>}
                 </fieldset>
               )
               : <button className="quiet" type="button" onClick={() => setClient(NOBODY)}>Ajouter un client (pour la facture)</button>}
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="btn" disabled={saving}>Encaisser {formatPrice(cartTotal(cart))} KMF</button>
+            <button className="btn" disabled={saving}>{quoting ? 'Enregistrer le devis' : `Encaisser ${formatPrice(cartTotal(cart))} KMF`}</button>
           </form>
         )}
     </Sheet>

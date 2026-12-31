@@ -73,7 +73,7 @@ const refused = (e: unknown): e is HttpError =>
  * renvoyer une écriture dont la réponse s'est perdue ne compte pas la vente deux fois.
  * Une panne arrête tout (rien n'est reçu ensuite) ; un refus garde l'écriture et passe à la suivante.
  */
-export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markRejected'>, retryRefused = true, send: (s: Send) => Promise<unknown> = post) {
+export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markRejected' | 'undo'>, retryRefused = true, send: (s: Send) => Promise<unknown> = post) {
   for (const entry of await db.pending()) {
     if (entry.error && !retryRefused) continue
     try {
@@ -82,6 +82,8 @@ export async function pushPending(db: Pick<ShopDb, 'pending' | 'settle' | 'markR
       }
     } catch (e) {
       if (!refused(e)) throw e
+      // Un devis ne donne qu'une vente : la première arrivée au serveur (même règle que l'app Android)
+      if (e.status === 409 && entry.kind === 'sale' && entry.edit && e.message.includes('sales_source_quote_uniq')) { await db.undo(entry); continue }
       await db.markRejected(entry, `${e.status} ${e.message}`.slice(0, 300))
       continue
     }
