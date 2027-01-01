@@ -71,6 +71,8 @@
             android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ui.storefront.StorefrontActivity"
             android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".ui.house.HouseActivity"
+            android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ui.users.UserFormActivity"
             android:windowSoftInputMode="adjustResize"/>
 

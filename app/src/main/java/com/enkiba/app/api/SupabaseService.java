@@ -7,6 +7,8 @@ import com.enkiba.app.models.AuthResponse;
 import com.enkiba.app.models.ChatMessageRow;
 import com.enkiba.app.models.ClosingRow;
 import com.enkiba.app.models.Client;
+import com.enkiba.app.models.HouseRow;
+import com.enkiba.app.models.IdRow;
 import com.enkiba.app.models.InventoryCountRow;
 import com.enkiba.app.models.InventorySessionRow;
 import com.enkiba.app.models.Membership;
@@ -87,6 +89,19 @@ public interface SupabaseService {
     @PATCH("rest/v1/shops")
     Call<List<StorefrontRow>> updateStorefront(@Query("id") String idFilter, @Query("select") String select,
                                                @Body okhttp3.RequestBody fields);
+
+    /** Maison interactive du site (admin). */
+    @GET("rest/v1/shops")
+    Call<List<HouseRow>> getHouse(@Query("id") String idFilter, @Query("select") String select);
+
+    @Headers({"Content-Type: application/json", "Prefer: return=representation"})
+    @PATCH("rest/v1/shops")
+    Call<List<HouseRow>> updateHouse(@Query("id") String idFilter, @Query("select") String select,
+                                     @Body okhttp3.RequestBody fields);
+
+    /** Articles retirés du site. */
+    @GET("rest/v1/products?storefront_visible=is.false&select=id")
+    Call<List<IdRow>> getHiddenProducts(@Query("shop_id") String shopFilter);
 
     /** Article affiché ou non sur le site (admin). */
     @GET("rest/v1/products")

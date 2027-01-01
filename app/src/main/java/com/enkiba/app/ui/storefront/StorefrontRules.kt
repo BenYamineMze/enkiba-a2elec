@@ -10,6 +10,9 @@ import java.net.URLEncoder
 /** Saisie refusée ; le message est montré tel quel. */
 class InvalidInput(override val message: String) : Exception(message)
 
+/** Coupe sans séparer les deux moitiés d'un emoji. */
+fun cutText(text: String, max: Int): String = text.take(max).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+
 // --- Annonces
 
 object News {
@@ -29,7 +32,7 @@ object News {
     fun isOver(a: Announcement, today: String) = !a.until.isNullOrEmpty() && a.until < today
 
     /** Limite la saisie sans couper un emoji en deux (le serveur refuserait le texte). */
-    fun limit(text: String): String = text.take(MAX_TEXT).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+    fun limit(text: String): String = cutText(text, MAX_TEXT)
 }
 
 // --- Position du magasin
