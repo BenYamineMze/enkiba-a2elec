@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatPrice } from '../format'
+import { readTrade } from '../trades'
 import { loadVisibility, setVisibility } from './admin'
 import { DEFAULT_CATEGORIES, emptyForm, formOf, marginOf, parseCount, soldOf, type ArticleForm } from './articles'
 import { parsePrice, quantityOf, type CartLine } from './cart'
@@ -9,6 +10,7 @@ import type { Product } from './model'
 import type { ShopTables } from './outbox'
 import { dataUrl, shrink } from './photo'
 import { messageOf, UserError } from './rules'
+import { getSession } from './session'
 import { categoriesOf, levelOf, stockLabel } from './stock'
 import { Confirm, Field, Form, Header, ProductArt, Segmented, Sheet, Switch, useTask } from './ui'
 
@@ -46,6 +48,7 @@ export function ArticleDetail({ id, data, isAdmin, cart, onSell, onStock, onDele
         <div><dt>Vendus, moins les retours</dt><dd>{soldOf(id, data.sale_items, data.sale_returns, data.sales)}</dd></div>
         <div><dt>Seuil d'alerte</dt><dd>{p.low_stock_threshold}</dd></div>
         <div><dt>Stock de référence</dt><dd>{p.initial_stock > 0 ? p.initial_stock : '—'}</dd></div>
+        {!!p.pack_size && <div><dt>Carton de {p.pack_size}</dt><dd>{formatPrice(p.pack_price ?? 0)} KMF</dd></div>}
         {isAdmin && <div><dt>Valeur du stock</dt><dd>{formatCompact(p.price * p.quantity, formatPrice)} KMF</dd></div>}
       </dl>
     </section>
@@ -162,10 +165,13 @@ function SiteSwitch({ id }: { id: string }) {
 function StockSheet({ product: p, onSave, onClose }: { product: Product; onSave: (delta: number, reason: 'restock' | 'adjustment') => Promise<void>; onClose: () => void }) {
   const [mode, setMode] = useState<'restock' | 'adjustment'>('restock')
   const [text, setText] = useState('')
+  const [byPack, setByPack] = useState(true)
   const task = useTask()
   // Stock au moment de l'ouverture : une vente faite pendant la saisie reste déduite
   const [seen] = useState(p.quantity)
-  const n = parseCount(text)
+  const size = mode === 'restock' && byPack && p.pack_size ? p.pack_size : 1
+  const typed = parseCount(text)
+  const n = typed === null ? null : typed * size
   const delta = n === null ? 0 : mode === 'restock' ? n : n - seen
   const save = (close: () => void) => void task.run(async () => {
     if (n === null) throw new UserError('Quantité invalide')
@@ -178,9 +184,10 @@ function StockSheet({ product: p, onSave, onClose }: { product: Product; onSave:
         <h1>Stock</h1>
         <p>{p.name} · {p.quantity} en stock</p>
         <Segmented label="Changement" value={mode} onChange={(m) => { setMode(m); setText('') }} options={{ restock: 'Réception', adjustment: 'Correction' }} />
+        {mode === 'restock' && !!p.pack_size && <Segmented label="Compter" value={byPack ? 'pack' : 'piece'} onChange={(w) => { setByPack(w === 'pack'); setText('') }} options={{ pack: `Cartons de ${p.pack_size}`, piece: 'Pièces' }} />}
         <Form task={task} action="Enregistrer" onSubmit={() => save(close)}>
           <Field
-            label={mode === 'restock' ? 'Quantité reçue' : 'Quantité réelle en stock'} inputMode="numeric" autoComplete="off" data-first value={text} onChange={(v) => setText(digits(v))}
+            label={size > 1 ? 'Cartons reçus' : mode === 'restock' ? 'Quantité reçue' : 'Quantité réelle en stock'} inputMode="numeric" autoComplete="off" data-first value={text} onChange={(v) => setText(digits(v))}
             hint={delta !== 0 ? `Nouveau stock : ${p.quantity + delta} (${delta > 0 ? '+' : '−'}${Math.abs(delta)})` : mode === 'restock' ? "S'ajoute au stock actuel." : 'Remplace le stock actuel, par exemple après une casse.'}
           />
         </Form>
@@ -196,9 +203,12 @@ export function ArticleEditor({ product, data, onSave }: { product: Product | nu
   const [form, setForm] = useState(() => (original ? formOf(original.product, original.cost) : emptyForm()))
   const top = useRef<HTMLDivElement>(null)
   const task = useTask()
-  const set = (key: keyof ArticleForm) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
+  const set = (key: Exclude<keyof ArticleForm, 'packed'>) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
   const price = parsePrice(form.price), cost = parsePrice(form.cost)
   const margin = price !== null && cost !== null ? marginOf(price, cost) : null
+  const size = parseCount(form.packSize), packPrice = parsePrice(form.packPrice)
+  const each = size && packPrice !== null ? packPrice / size : null
+  const food = ['food', 'general'].includes(readTrade(getSession()?.shop?.trade))
   const save = () => void task.run(() => onSave(form, original)).then((done) => {
     if (!done || original) return
     setForm(emptyForm(form.category))
@@ -216,8 +226,17 @@ export function ArticleEditor({ product, data, onSave }: { product: Product | nu
           label="Prix d'achat (KMF)" inputMode="decimal" autoComplete="off" value={form.cost} onChange={(v) => set('cost')(amount(v))}
           hint={margin ? `Marge par unité : ${margin.amount < 0 ? '−\u00a0' : ''}${formatPrice(Math.abs(margin.amount))} KMF${percent(margin.rate)}` : 'Facultatif, visible des admins seulement.'}
         />
-        {!original && <Field label="Quantité en stock *" inputMode="numeric" autoComplete="off" value={form.quantity} onChange={(v) => set('quantity')(digits(v))} />}
+        <Switch label="Vendu aussi au carton" hint="Le stock reste compté en pièces." checked={form.packed} onChange={(packed) => setForm((f) => ({ ...f, packed }))} />
+        {form.packed && <>
+          <Field label="Pièces par carton *" inputMode="numeric" autoComplete="off" value={form.packSize} onChange={(v) => set('packSize')(digits(v))} />
+          <Field
+            label="Prix du carton (KMF) *" inputMode="decimal" autoComplete="off" value={form.packPrice} onChange={(v) => set('packPrice')(amount(v))}
+            hint={each === null ? undefined : `Soit ${formatPrice(each)} KMF la pièce${price !== null && each > price ? ' : plus cher qu\'à la pièce' : ''}${cost !== null && each < cost ? " : moins que le prix d'achat" : ''}.`}
+          />
+        </>}
+        {!original && <Field label="Quantité en stock, en pièces *" inputMode="numeric" autoComplete="off" value={form.quantity} onChange={(v) => set('quantity')(digits(v))} />}
         <Field label="Seuil d'alerte" inputMode="numeric" autoComplete="off" value={form.threshold} onChange={(v) => set('threshold')(digits(v))} hint="« Stock faible » s'affiche à partir de cette quantité." />
+        {food && <Field label="Pour une fête de 100 invités" inputMode="decimal" autoComplete="off" value={form.feast} onChange={(v) => set('feast')(amount(v))} hint="Nombre de pièces à prévoir, pour « Préparer une fête » sur le site. Vide : pas proposé." />}
         <label>Description<textarea rows={3} maxLength={1000} value={form.description} onChange={(e) => set('description')(e.target.value)} /></label>
         {original && <small>Pour changer la quantité, touchez « Stock » dans la fiche.</small>}
       </Form>

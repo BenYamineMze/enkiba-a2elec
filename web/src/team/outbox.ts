@@ -1,4 +1,4 @@
-import { cartTotal, lineTotal, money, type CartLine } from './cart'
+import { cartTotal, catalogPrice, piecesOf, refundOf, storedLine, type CartLine } from './cart'
 import type { ChatMessage, Client, InventoryCount, InventorySession, Product, ProductCost, Quote, QuoteItem, Sale, SaleItem, SaleItemCost, SaleReturn, TableName, Tables } from './model'
 import { defaultValidity, quoteRef } from './quotes'
 
@@ -69,21 +69,18 @@ export function saleEntry(who: Author, cart: CartLine[], products: Product[], pa
   const log: ReturnType<typeof audit>[] = []
   const items: SaleItem[] = cart.map((l) => {
     // Prix catalogue du moment : il a pu changer depuis l'ajout au panier
-    const list = products.find((p) => p.id === l.productId)?.price ?? l.listPrice
+    const list = catalogPrice(products, l)
     const stock = left.get(l.productId)
     if (stock !== undefined) {
-      left.set(l.productId, stock - l.quantity)
+      left.set(l.productId, stock - piecesOf(l))
       const deal = list !== l.unitPrice ? ` (Négocié: ${Math.round(list)} -> ${Math.round(l.unitPrice)})` : ''
-      log.push(audit(who, now, l.productId, `Vente${deal}`, `Stock: ${stock}`, `Stock: ${stock - l.quantity}`))
+      log.push(audit(who, now, l.productId, `Vente${deal}`, `Stock: ${stock}`, `Stock: ${stock - piecesOf(l)}`))
     }
-    return {
-      id: newId(), updated_at: now, sale_id: id, product_id: l.productId, product_name: l.name,
-      quantity: l.quantity, list_price: list, unit_price: l.unitPrice, total_price: lineTotal(l),
-    }
+    return { id: newId(), updated_at: now, sale_id: id, ...storedLine(l, list) }
   })
   const sale: Sale = {
     id, updated_at: now, seller_id: who.userId, client_id: client?.id ?? quote?.client_id ?? null, total_price: cartTotal(cart),
-    payment_method: payment, has_negotiation: items.some((i) => i.list_price !== i.unit_price), sale_date: now, source_quote_id: quote?.id ?? null,
+    payment_method: payment, has_negotiation: cart.some((l) => catalogPrice(products, l) !== l.unitPrice), sale_date: now, source_quote_id: quote?.id ?? null,
   }
   const send: Send[] = []
   const row = rowFor(who)
@@ -120,8 +117,7 @@ export function quoteEntry(who: Author, cart: CartLine[], products: Product[], b
     valid_until: defaultValidity(date), notes: null, converted_sale_id: null, created_at: now,
   }
   const items: QuoteItem[] = cart.map((l) => ({
-    id: newId(), updated_at: now, quote_id: quote.id, product_id: l.productId, product_name: l.name, quantity: l.quantity,
-    list_price: products.find((p) => p.id === l.productId)?.price ?? l.listPrice, unit_price: l.unitPrice, total_price: lineTotal(l),
+    id: newId(), updated_at: now, quote_id: quote.id, ...storedLine(l, catalogPrice(products, l)),
   }))
   const row = rowFor(who)
   return {
@@ -138,11 +134,11 @@ export function quoteEntry(who: Author, cart: CartLine[], products: Product[], b
 }
 
 /** Retour d'articles : la vente reste intacte, l'article revient en stock. */
-export function returnEntry(who: Author, item: SaleItem, quantity: number, stock: number, date = new Date()): Entry {
+export function returnEntry(who: Author, item: SaleItem, quantity: number, stock: number, returns: SaleReturn[], date = new Date()): Entry {
   const now = date.toISOString()
   const back: SaleReturn = {
     id: newId(), updated_at: now, sale_id: item.sale_id, sale_item_id: item.id, product_id: item.product_id,
-    quantity, refund_amount: money(quantity * item.unit_price), created_by: who.userId, created_at: now,
+    quantity, refund_amount: refundOf(item, quantity, returns), created_by: who.userId, created_at: now,
   }
   return {
     kind: 'return',

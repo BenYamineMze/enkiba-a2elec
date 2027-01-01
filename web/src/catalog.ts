@@ -1,6 +1,7 @@
 import type { Product } from './api'
 import { artFor, type Art, type Kind } from './art'
 import { formatPrice, normalize } from './format'
+import { cartons } from './packs'
 import type { Trade } from './trades'
 
 /** Tuiles de l'application (Color.kt) : fond et texte. */
@@ -107,8 +108,9 @@ export function search(products: Product[], query: string, category: string, sor
   return [...found.filter(inName), ...found.filter((p) => !inName(p))]
 }
 
-// --- Ma liste : identifiant de l'article → quantité ---
+// --- Ma liste : identifiant de l'article → quantité. Les cartons ont leur propre clé ---
 export type List = Record<string, number>
+export const packKey = (id: string) => `${id}:carton`
 export const MAX_QUANTITY = 999
 
 export function changeQuantity(list: List, id: string, delta: number): List {
@@ -118,12 +120,21 @@ export function changeQuantity(list: List, id: string, delta: number): List {
 }
 
 /** Lignes encore au catalogue : un article retiré du site quitte la liste enregistrée. */
-export const listLines = (list: List, products: Product[]) =>
-  products.filter((p) => (list[p.id] ?? 0) > 0).map((product) => ({ product, quantity: list[product.id]! }))
+export function listLines(list: List, products: Product[]): Line[] {
+  return products.flatMap((product) => {
+    const { id, price, pack } = product
+    const packs = pack ? list[packKey(id)] ?? 0 : 0, pieces = list[id] ?? 0
+    return [
+      ...(pack && packs > 0 ? [{ key: packKey(id), product, quantity: packs, price: pack.price, pack: pack.size }] : []),
+      ...(pieces > 0 ? [{ key: id, product, quantity: pieces, price }] : []),
+    ]
+  })
+}
 
-export type Line = ReturnType<typeof listLines>[number]
-export const total = (lines: Line[]) => lines.reduce((sum, l) => sum + l.product.price * l.quantity, 0)
+/** `pack` : pièces par carton ; quantité et prix sont alors ceux du carton. */
+export interface Line { key: string; product: Product; quantity: number; price: number; pack?: number }
+export const total = (lines: Line[]) => lines.reduce((sum, l) => sum + l.price * l.quantity, 0)
 
 export const listMessage = (lines: Line[]) =>
-  ['Bonjour, voici ma liste :', ...lines.map((l) => `- ${l.quantity} × ${l.product.name}`),
+  ['Bonjour, voici ma liste :', ...lines.map((l) => `- ${l.pack ? cartons(l.quantity, l.pack) : l.quantity} × ${l.product.name}`),
     `Total affiché sur le site : ${formatPrice(total(lines))} KMF`].join('\n')

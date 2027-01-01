@@ -294,3 +294,13 @@ footer a:hover{color:#fff;text-decoration:underline}
  [data-trade=clothing] h1{font-size:38px}[data-trade=clothing] h1.longer{font-size:34px}
  .outfit{grid-template-columns:minmax(0,1fr);margin-inline:-16px;border-radius:0;padding:28px 16px}.outfit .looks{grid-column:auto;grid-row:auto}.outfit .btn{width:100%}.look .pic{width:min(200px,100%)}
 }
+/* Vente au carton et « Préparer une fête » */
+.bulk{color:var(--mute);font-size:13px;margin-top:-8px}.bulk b{color:var(--ink);font-weight:700}
+.ways{list-style:none;margin:0 0 14px;padding:0}.ways li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--grey)}
+.ways b{display:block;font-size:15px;font-weight:700}.ways small{color:var(--mute);font-size:13px}.ways .pick{position:static;padding:0;background:none}.ways .pick::before,.ways .pick::after{display:none}
+.feast{background:var(--deep);color:#fff;border-radius:36px;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px}
+.feast .l{padding:clamp(14px,2.4vw,34px);display:flex;flex-direction:column}.feast .lead{color:#ffffffc4}.feast .side{color:var(--ink);min-height:0}
+.guests{margin-top:auto;padding-top:28px;font-size:18px;font-weight:600}.guests output{display:inline-block;font-size:clamp(60px,8vw,104px);line-height:1;font-weight:800;letter-spacing:-.05em;color:var(--green);min-width:3ch}
+.guests input{display:block;width:100%;height:36px;margin-top:14px;accent-color:var(--green);cursor:pointer}
+.side .sum{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink);font-weight:600;margin:4px 0 14px}.side .sum strong{font-size:22px;font-weight:800;letter-spacing:-.03em}
+@media(max-width:900px){.feast{grid-template-columns:minmax(0,1fr);padding:12px 10px 10px;border-radius:30px;gap:10px}.feast .l{padding:16px 10px 6px}.guests{padding-top:10px}}

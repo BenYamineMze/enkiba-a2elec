@@ -1,5 +1,6 @@
 import { supabase } from './config'
 import type { Place } from './format'
+import type { Pack } from './packs'
 
 export interface Shop {
   name: string
@@ -30,6 +31,10 @@ export interface Product {
   image?: string | null
   /** null : la boutique n'affiche pas la disponibilité. */
   available: boolean | null
+  /** Vendu aussi au carton ; absent d'une base plus ancienne. */
+  pack?: Pack | null
+  /** Pièces à prévoir pour 100 invités ; null : pas proposé. */
+  feast?: number | null
 }
 
 export interface Storefront {

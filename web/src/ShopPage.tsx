@@ -11,10 +11,12 @@ import { Drawing } from './Drawing'
 import { Picture } from './Picture'
 import { Pick } from './Pick'
 import { ProductSheet } from './ProductSheet'
+import { Feast } from './Feast'
 import { Hero } from './Hero'
 import { House } from './House'
 import { Icon } from './Icon'
 import { Mascot } from './Mascot'
+import { cartons } from './packs'
 import { noteFor } from './note'
 import { NoteCard } from './NoteCard'
 import { Outfit } from './Outfit'
@@ -102,6 +104,7 @@ export function ShopPage({ shop, products }: Storefront) {
         {cats.length > 1 && <Aisles cats={cats} onPick={(name) => { pick(name); scrollTo('articles') }} />}
 
         {trade === 'electrical' && <House house={shop.house} products={products} onAdd={addAll} onList={openList} />}
+        {(trade === 'food' || trade === 'general') && <Feast products={products} change={change} onList={openList} />}
         {trade === 'clothing' && <Outfit products={products} onAdd={addAll} onList={openList} />}
 
         <section id="articles" className="wrap">
@@ -129,6 +132,7 @@ export function ShopPage({ shop, products }: Storefront) {
                 <div className="txt">
                   <h3>{p.name}</h3>
                   <strong>{formatPrice(p.price)}<small>KMF</small></strong>
+                  {p.pack && <small className="bulk">Carton de {p.pack.size} : <b>{formatPrice(p.pack.price)}</b></small>}
                 </div>
               </article>
             ))}
@@ -265,14 +269,14 @@ function ListSheet({ shop, lines, change, onBrowse }: ListSheetProps) {
       ) : (
         <>
           <ul>
-            {lines.map(({ product: p, quantity }) => (
-              <li key={p.id}>
+            {lines.map(({ key, product: p, quantity, price, pack }) => (
+              <li key={key}>
                 <Shot product={p} />
-                <div><b>{p.name}</b><small>{formatPrice(p.price)}&nbsp;KMF{p.available === false && ' · en rupture'}</small></div>
+                <div><b>{p.name}</b><small>{pack && `${cartons(1, pack).slice(2)} · `}{formatPrice(price)}&nbsp;KMF{p.available === false && ' · en rupture'}</small></div>
                 <div className="qty">
-                  <button type="button" aria-label={`Retirer un ${p.name}`} onClick={() => change(p.id, -1)}>−</button>
+                  <button type="button" aria-label={`Retirer un ${p.name}`} onClick={() => change(key, -1)}>−</button>
                   <span>{quantity}</span>
-                  <button type="button" aria-label={`Ajouter un ${p.name}`} onClick={() => change(p.id, 1)}>+</button>
+                  <button type="button" aria-label={`Ajouter un ${p.name}`} onClick={() => change(key, 1)}>+</button>
                 </div>
               </li>
             ))}

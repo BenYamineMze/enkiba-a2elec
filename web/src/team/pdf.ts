@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import { formatPrice, initials } from '../format'
+import { inCartons } from '../packs'
 import { moment, wrap, type Cell, type Column, type Paper, type Report } from './documents'
 // Plus Jakarta Sans de l'app Android, réduite aux caractères latins (pyftsubset), dans le code : le PDF se crée sans réseau
 import bold from './fonts/bold.ttf?inline'
@@ -246,7 +247,7 @@ function renderReport(r: Report): ArrayBuffer {
 
 const LINES: Column[] = [{ title: 'Article', share: 52 }, { title: 'Qté', share: 10, align: 'center' }, { title: 'Prix unitaire', share: 19, align: 'right' }, { title: 'Total', share: 19, align: 'right' }]
 const cellsOf = (l: Paper['lines'][number]): Cell[] => [
-  { text: l.name, ...(l.returned > 0 && { note: `${l.returned} retourné${l.returned > 1 ? 's' : ''}`, noteColor: C.orange }) },
+  { text: l.name, ...(l.returned > 0 && { note: l.pack ? `Retour : ${inCartons(l.returned, l.pack)}` : `${l.returned} retourné${l.returned > 1 ? 's' : ''}`, noteColor: C.orange }) },
   { text: String(l.quantity) }, { text: formatPrice(l.unit), ...(l.unit !== l.list && { strike: formatPrice(l.list) }) }, { text: formatPrice(l.total) },
 ]
 

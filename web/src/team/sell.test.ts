@@ -78,7 +78,7 @@ describe('vente enregistrée sur l\'appareil', () => {
     expect(changed.rows.sales![0]).toMatchObject({ has_negotiation: true, client_id: null })
   })
   it('un retour remet le stock et rembourse le prix payé', () => {
-    const back = returnEntry(who, entry.rows.sale_items![1]!, 1, 2)
+    const back = returnEntry(who, entry.rows.sale_items![1]!, 1, 2, [])
     expect(back.rows.sale_returns![0]).toMatchObject({ quantity: 1, refund_amount: 400, sale_id: id, created_by: 'moi' })
     expect(withPending(empty, [entry, back]).products[1]!.quantity).toBe(3)
   })

@@ -15,13 +15,13 @@ const FIRST_ID = '00000000-0000-0000-0000-000000000000'
 const OVERLAP_MS = 2 * 60_000
 
 const COLUMNS: Record<TableName, string> = {
-  products: 'name,category,description,qr_code,price,quantity,initial_stock,low_stock_threshold,image',
+  products: 'name,category,description,qr_code,price,quantity,initial_stock,low_stock_threshold,image,pack_size,pack_price,feast_per_100',
   clients: 'firstname,lastname,address,phone,email',
   sales: 'seller_id,client_id,total_price,payment_method,has_negotiation,sale_date,source_quote_id,archived_at',
-  sale_items: 'sale_id,product_id,product_name,quantity,list_price,unit_price,total_price,archived_at',
+  sale_items: 'sale_id,product_id,product_name,quantity,list_price,unit_price,total_price,pack_size,pack_price,archived_at',
   sale_returns: 'sale_id,sale_item_id,product_id,quantity,refund_amount,created_by,created_at,archived_at',
   quotes: 'seller_id,client_id,status,total_price,valid_until,notes,converted_sale_id,created_at,archived_at',
-  quote_items: 'quote_id,product_id,product_name,quantity,list_price,unit_price,total_price,archived_at',
+  quote_items: 'quote_id,product_id,product_name,quantity,list_price,unit_price,total_price,pack_size,pack_price,archived_at',
   chat_messages: 'sender_id,body,created_at',
   product_costs: 'cost_price',
   sale_item_costs: 'cost_price',

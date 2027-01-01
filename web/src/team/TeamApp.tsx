@@ -4,7 +4,7 @@ import { isSuperAdmin, savePhoto } from './admin'
 import { createEntry, editEntry, removeEntry, stockEntry, type ArticleForm } from './articles'
 import { ArticleDetail, ArticleEditor } from './ArticleScreens'
 import { BottomBar, type Tab } from './BottomBar'
-import { itemCount, type CartLine } from './cart'
+import { cartLine, itemCount, type CartLine } from './cart'
 import { Chat } from './Chat'
 import { nameOf } from './days'
 import { invoicePaper, quotePaper, type Paper, type Ready, type Report } from './documents'
@@ -140,8 +140,7 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
     if (change.deleted_at) leaveTo('devis')
   }
   const convert = async (quote: Quote, payment: Payment) => {
-    const lines = (data?.quote_items ?? []).filter((i) => i.quote_id === quote.id)
-      .map((i): CartLine => ({ productId: i.product_id, name: i.product_name, listPrice: i.list_price, unitPrice: i.unit_price, quantity: i.quantity }))
+    const lines = (data?.quote_items ?? []).filter((i) => i.quote_id === quote.id).map(cartLine)
     const { id, entry } = saleEntry(author, lines, data?.products ?? [], payment, null, new Date(), quote)
     await shop.write(entry)
     setToast(`Vente #${shortRef(id)} enregistrée${later()}`)
@@ -151,7 +150,7 @@ function Shop({ session, onUnavailable, onLeave }: { session: Session; onUnavail
   const shareSale = (s: Sale) => setPaper(invoicePaper(s, data!.sale_items.filter((i) => i.sale_id === s.id), data!.sale_returns, around(clientOf(s.client_id), s.seller_id)))
   const shareQuote = (q: Quote) => setPaper(quotePaper(q, data!.quote_items.filter((i) => i.quote_id === q.id), around(clientOf(q.client_id), q.seller_id)))
   const giveBack = async (line: SaleItem, quantity: number) => {
-    await shop.write(returnEntry(author, line, quantity, stockOf(line.product_id)))
+    await shop.write(returnEntry(author, line, quantity, stockOf(line.product_id), data?.sale_returns ?? []))
     setToast('Retour enregistré')
   }
   const saveArticle = async (form: ArticleForm, original: { product: Product; cost: number | null } | null) => {

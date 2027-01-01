@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { formatPrice } from '../format'
+import { inCartons } from '../packs'
+import { cartLine, refundOf } from './cart'
 import { byDay, nameOf, returnedOf, searchSales, visibleSales, type NetSale } from './days'
 import { paymentLabel, saleMoment, shortRef } from './figures'
 import { Icon } from './icons'
-import type { People, Sale, SaleItem } from './model'
+import type { People, Sale, SaleItem, SaleReturn } from './model'
 import type { Entry, ShopTables } from './outbox'
 import { QuoteList } from './QuoteScreens'
 import { clientName } from './quotes'
@@ -75,6 +77,7 @@ export function SaleDetail({ id, data, pending, people, sellerId, onReturn, onSh
   const items = data.sale_items.filter((i) => i.sale_id === id)
   const client = data.clients.find((c) => c.id === sale.client_id)
   const refusal = pending.find((e) => e.error && e.rows.sales?.some((s) => s.id === id))
+  const returnsOf = (i: SaleItem) => data.sale_returns.filter((r) => r.sale_item_id === i.id)
   const left = giveBack ? giveBack.quantity - returnedOf(giveBack, data.sale_returns) : 0
   return (
     <>
@@ -99,14 +102,18 @@ export function SaleDetail({ id, data, pending, people, sellerId, onReturn, onSh
           {items.map((i) => {
             const returned = returnedOf(i, data.sale_returns)
             const kept = i.quantity - returned
+            const l = cartLine(i)
             return (
               <li key={i.id} className="sold">
                 <span className="label">
                   <b>{i.product_name}</b>
-                  <small>{kept} × {formatPrice(i.unit_price)}{i.unit_price !== i.list_price && <> <s>{formatPrice(i.list_price)}</s></>}{returned > 0 && ` · ${returned} retourné${returned > 1 ? 's' : ''}`}</small>
+                  <small>
+                    {l.pack ? `${inCartons(kept, l.pack)} · ${formatPrice(l.unitPrice)} le carton` : `${kept} × ${formatPrice(l.unitPrice)}`}
+                    {l.unitPrice !== l.listPrice && <> <s>{formatPrice(l.listPrice)}</s></>}{returned > 0 && ` · ${returned} retourné${returned > 1 ? 's' : ''}`}
+                  </small>
                 </span>
                 <span className="end">
-                  <strong>{formatPrice(kept * i.unit_price)}</strong>
+                  <strong>{formatPrice(i.total_price - returnsOf(i).reduce((sum, r) => sum + r.refund_amount, 0))}</strong>
                   {kept > 0 && <button className="link" type="button" aria-label={`Retour : ${i.product_name}`} onClick={() => setGiveBack(i)}>Retour</button>}
                 </span>
               </li>
@@ -115,15 +122,19 @@ export function SaleDetail({ id, data, pending, people, sellerId, onReturn, onSh
         </ul>
       </section>
       <button className="btn" type="button" disabled={items.length === 0} onClick={() => onShare(sale)}>Facture PDF et partage</button>
-      {giveBack && <ReturnSheet item={giveBack} max={left} onConfirm={(n) => onReturn(giveBack, n)} onClose={() => setGiveBack(null)} />}
+      {giveBack && <ReturnSheet item={giveBack} returns={returnsOf(giveBack)} max={left} onConfirm={(n) => onReturn(giveBack, n)} onClose={() => setGiveBack(null)} />}
     </>
   )
 }
 
-function ReturnSheet({ item, max, onConfirm, onClose }: { item: SaleItem; max: number; onConfirm: (n: number) => Promise<void>; onClose: () => void }) {
+function ReturnSheet({ item, returns, max, onConfirm, onClose }: { item: SaleItem; returns: SaleReturn[]; max: number; onConfirm: (n: number) => Promise<void>; onClose: () => void }) {
   const [n, setN] = useState(1)
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle')
-  const quantity = Math.min(n, max)
+  const size = item.pack_size ?? 0
+  const packs = size > 0 ? Math.floor(max / size) : 0
+  const [way, setWay] = useState<'pack' | 'piece'>(packs > 0 ? 'pack' : 'piece')
+  const packed = way === 'pack' && packs > 0
+  const quantity = packed ? Math.min(n, packs) * size : Math.min(n, max)
   return (
     <Sheet label={`Retour : ${item.product_name}`} onClose={onClose}>
       {(close) => (
@@ -134,8 +145,9 @@ function ReturnSheet({ item, max, onConfirm, onClose }: { item: SaleItem; max: n
           onConfirm(quantity).then(close, () => setState('failed'))
         }}>
           <h1>Retour : {item.product_name}</h1>
-          <div className="line"><span>Quantité rendue (sur {max})</span><Stepper name="article" value={quantity} max={max} onChange={setN} /></div>
-          <p className="line total"><span>À rembourser</span><b>{formatPrice(quantity * item.unit_price)} KMF</b></p>
+          {packs > 0 && <Segmented label="Retour" value={way} onChange={(w) => { setWay(w); setN(1) }} options={{ pack: `Carton de ${size}`, piece: 'À la pièce' }} />}
+          <div className="line"><span>Quantité rendue (sur {packed ? packs : max})</span><Stepper name={packed ? 'carton' : 'article'} value={packed ? quantity / size : quantity} max={packed ? packs : max} onChange={setN} /></div>
+          <p className="line total"><span>À rembourser</span><b>{formatPrice(refundOf(item, quantity, returns))} KMF</b></p>
           <p>L'article est remis en stock. La vente d'origine n'est pas modifiée.</p>
           {state === 'failed' && <p className="error" role="alert">Le retour n'a pas pu être enregistré. Réessayez.</p>}
           <button className="btn" disabled={state === 'saving' || quantity < 1}>Confirmer le retour</button>
