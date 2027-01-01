@@ -15,6 +15,7 @@ declare
   v_shop_a uuid := gen_random_uuid();
   v_shop_b uuid := gen_random_uuid();
   v_product uuid := gen_random_uuid();
+  v_pack_sale uuid := gen_random_uuid();
   v_product2 uuid := gen_random_uuid();
   v_sale uuid := gen_random_uuid();
   v_item uuid := gen_random_uuid();
@@ -489,7 +490,7 @@ begin
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
   if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'socials', 'title', 'trade']
-     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
+     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'feast', 'id', 'image', 'name', 'pack', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;
   begin
@@ -508,6 +509,39 @@ begin
    where f.pronamespace = 'public'::regnamespace and has_function_privilege('anon', f.oid, 'execute')
      and f.proname not in ('storefront', 'storefront_shops');
   if v_n = 0 then ok := ok + 1; else failures := failures || (v_n || ' autre(s) fonction(s) ouverte(s) aux visiteurs'); end if;
+
+  -- Vente au carton : réglée par l'admin seulement, toujours un nombre entier de cartons
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.products set pack_size = 12, pack_price = 5000, feast_per_100 = 0.5 where id = v_product;
+  begin
+    update public.products set pack_price = null where id = v_product;
+    failures := failures || 'carton sans prix accepté';
+  exception when check_violation then ok := ok + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.products set pack_price = 1 where id = v_product;
+  -- Vente annulée à la fin du bloc : le stock vérifié plus loin ne doit pas bouger
+  begin
+    insert into public.sales (id, shop_id, seller_id, total_price, payment_method) values (v_pack_sale, v_shop_a, v_seller_a, 5000, 'espece');
+    insert into public.sale_items (shop_id, sale_id, product_id, product_name, quantity, list_price, unit_price, total_price, pack_size, pack_price)
+      values (v_shop_a, v_pack_sale, v_product, 'Câble', 12, 416.67, 416.67, 5000, 12, 5000);
+    begin
+      insert into public.sale_items (shop_id, sale_id, product_id, product_name, quantity, list_price, unit_price, total_price, pack_size, pack_price)
+        values (v_shop_a, v_pack_sale, v_product, 'Câble', 5, 416.67, 416.67, 2083, 12, 5000);
+      raise exception 'carton entamé accepté';
+    exception when check_violation then null;
+    end;
+    raise exception 'tout est bon';
+  exception when others then
+    if sqlerrm = 'tout est bon' then ok := ok + 1; else failures := failures || ('vente au carton : ' || sqlerrm); end if;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  if (select pack_price from public.products where id = v_product) = 5000 then ok := ok + 1; else failures := failures || 'vendeur change le prix du carton'; end if;
+  if public.storefront(v_slug) -> 'products' -> 0 -> 'pack' = '{"size": 12, "price": 5000}'::jsonb then ok := ok + 1; else failures := failures || ('carton public : ' || coalesce((public.storefront(v_slug) -> 'products')::text, 'null')); end if;
 
   -- Article retiré du site, disponibilité masquée, boutique suspendue
   update public.products set storefront_visible = false where shop_id = v_shop_a;

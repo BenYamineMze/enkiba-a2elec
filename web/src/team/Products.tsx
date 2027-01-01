@@ -43,17 +43,23 @@ export function Products({ products, isAdmin, cart, onLabels, noCost = false }: 
 
 /** Fiche d'un article : quantité, prix négocié, ajout au panier. */
 export function ItemSheet({ product: p, cart, onAdd, onClose }: { product: Product; cart: CartLine[]; onAdd: (lines: CartLine[], p: Product) => void; onClose: () => void }) {
+  const left = Math.max(0, p.quantity - quantityOf(cart, p.id))
+  const size = p.pack_size ?? 0
+  const packs = size > 0 ? Math.floor(left / size) : 0
+  // Un article réglé au carton se vend d'abord ainsi, s'il en reste un entier
+  const [way, setWay] = useState<'pack' | 'piece'>(packs > 0 ? 'pack' : 'piece')
+  const packed = way === 'pack'
+  const list = packed ? p.pack_price ?? 0 : p.price
   const [quantity, setQuantity] = useState(1)
   const [deal, setDeal] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
-  const left = Math.max(0, p.quantity - quantityOf(cart, p.id))
-  const price = deal === null ? p.price : parsePrice(deal)
+  const price = deal === null ? list : parsePrice(deal)
   const change = (fn: () => void) => { fn(); setError(''); setConfirm(false) }
   const add = (close: () => void) => {
     if (price === null) { setError('Prix invalide'); return }
-    if (needsConfirmation(p.price, price) && !confirm) { setConfirm(true); return }
-    const result = addLine(cart, { productId: p.id, name: p.name, listPrice: p.price, unitPrice: price, quantity }, p.quantity)
+    if (needsConfirmation(list, price) && !confirm) { setConfirm(true); return }
+    const result = addLine(cart, { productId: p.id, name: p.name, listPrice: list, unitPrice: price, quantity, ...(packed && { pack: size }) }, p.quantity)
     if ('error' in result) { setError(result.error); return }
     onAdd(result.lines, p)
     close()
@@ -64,15 +70,16 @@ export function ItemSheet({ product: p, cart, onAdd, onClose }: { product: Produ
         <form className="item" onSubmit={(e) => { e.preventDefault(); add(close) }}>
           <header><ProductArt product={p} /><div><h1>{p.name}</h1><p className={levelOf(p)}>{stockLabel(p)}{left < p.quantity && ` · ${p.quantity - left} au panier`}</p></div></header>
           {p.description && <p className="about">{p.description}</p>}
-          <p className="line"><span>Prix catalogue</span><b>{formatPrice(p.price)} KMF</b></p>
+          {packs > 0 && <Segmented label="Vendre" value={way} onChange={(w) => change(() => { setWay(w); setQuantity(1); setDeal(null) })} options={{ pack: `Carton de ${size}`, piece: 'À la pièce' }} />}
+          <p className="line"><span>{packed ? 'Prix du carton' : 'Prix catalogue'}</span><b>{formatPrice(list)} KMF</b></p>
           {left > 0 && <>
-            <div className="line"><span>Quantité</span><Stepper name="article" value={quantity} max={left} onChange={(n) => change(() => setQuantity(n))} /></div>
+            <div className="line"><span>Quantité</span><Stepper name={packed ? 'carton' : 'article'} value={quantity} max={packed ? packs : left} onChange={(n) => change(() => setQuantity(n))} /></div>
             {deal === null
-              ? <button className="quiet" type="button" onClick={() => change(() => setDeal(String(p.price).replace('.', ',')))}>Négocier le prix</button>
-              : <PriceField value={deal} onChange={(v) => change(() => setDeal(v))} onReset={() => change(() => setDeal(null))} />}
+              ? <button className="quiet" type="button" onClick={() => change(() => setDeal(String(list).replace('.', ',')))}>Négocier le prix</button>
+              : <PriceField packed={packed} value={deal} onChange={(v) => change(() => setDeal(v))} onReset={() => change(() => setDeal(null))} />}
           </>}
           {error && <p className="error" role="alert">{error}</p>}
-          {confirm && price !== null && <p className="notice" role="alert">Remise de {Math.round(discountRate(p.price, price) * 100)} % sur le prix catalogue. Touchez à nouveau pour confirmer.</p>}
+          {confirm && price !== null && <p className="notice" role="alert">Remise de {Math.round(discountRate(list, price) * 100)} % sur le prix catalogue. Touchez à nouveau pour confirmer.</p>}
           {left > 0
             ? <button className="btn">{confirm ? 'Confirmer la remise' : 'Ajouter'} · {formatPrice(money((price ?? 0) * quantity))} KMF</button>
             : <p className="notice">{p.quantity > 0 ? 'Tout le stock est déjà dans le panier.' : 'Cet article est en rupture de stock.'}</p>}
@@ -82,9 +89,9 @@ export function ItemSheet({ product: p, cart, onAdd, onClose }: { product: Produ
   )
 }
 
-export const PriceField = ({ value, onChange, onReset }: { value: string; onChange: (v: string) => void; onReset: () => void }) => (
+export const PriceField = ({ value, packed, onChange, onReset }: { value: string; /** Prix d'un carton. */ packed: boolean; onChange: (v: string) => void; onReset: () => void }) => (
   <div className="field">
-    <label>Prix unitaire négocié (KMF)<input inputMode="decimal" autoFocus value={value} onFocus={(e) => e.target.select()} onChange={(e) => onChange(e.target.value.replace(/[^\d,.]/g, ''))} /></label>
+    <label>{packed ? 'Prix du carton négocié (KMF)' : 'Prix unitaire négocié (KMF)'}<input inputMode="decimal" autoFocus value={value} onFocus={(e) => e.target.select()} onChange={(e) => onChange(e.target.value.replace(/[^\d,.]/g, ''))} /></label>
     <button className="quiet" type="button" onClick={onReset}>Revenir au prix catalogue</button>
   </div>
 )

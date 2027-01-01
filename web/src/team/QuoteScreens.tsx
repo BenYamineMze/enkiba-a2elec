@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { formatPrice } from '../format'
+import { cartons } from '../packs'
+import { cartLine } from './cart'
 import { byDay, nameOf } from './days'
 import { saleMoment, shortRef } from './figures'
 import { Icon } from './icons'
@@ -95,12 +97,15 @@ export function QuoteDetail({ id, data, pending, people, sellerId, onShare, onEd
       <section>
         <h2>Articles</h2>
         <ul className="sales">
-          {items.map((i) => (
-            <li key={i.id} className="sold">
-              <span className="label"><b>{i.product_name}</b><small>{i.quantity} × {formatPrice(i.unit_price)}{i.unit_price !== i.list_price && <> <s>{formatPrice(i.list_price)}</s></>}</small></span>
-              <span className="end"><strong>{formatPrice(i.total_price)}</strong></span>
-            </li>
-          ))}
+          {items.map((i) => {
+            const l = cartLine(i)
+            return (
+              <li key={i.id} className="sold">
+                <span className="label"><b>{i.product_name}</b><small>{l.pack ? cartons(l.quantity, l.pack) : l.quantity} × {formatPrice(l.unitPrice)}{l.unitPrice !== l.listPrice && <> <s>{formatPrice(l.listPrice)}</s></>}</small></span>
+                <span className="end"><strong>{formatPrice(i.total_price)}</strong></span>
+              </li>
+            )
+          })}
         </ul>
       </section>
       {isConvertible(quote) && <button className="btn" type="button" disabled={items.length === 0} onClick={() => setOpen('convert')}>Convertir en vente</button>}

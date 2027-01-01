@@ -1,11 +1,13 @@
 import { formatPrice } from '../format'
+import { cartLine } from './cart'
 import { localDay, paymentLabel, shortRef } from './figures'
 import type { Client, Quote, QuoteItem, Sale, SaleItem, SaleReturn, ShopInfo } from './model'
 import { quoteRef, shortDate } from './quotes'
 
 // Contenu d'une facture ou d'un devis, sans la mise en page (pdf.ts). Mêmes textes que l'app Android.
 
-export interface PaperLine { name: string; quantity: number; unit: number; list: number; total: number; returned: number }
+/** Au carton : quantité et prix sont ceux du carton, `returned` reste en pièces. */
+export interface PaperLine { pack?: number; name: string; quantity: number; unit: number; list: number; total: number; returned: number }
 export interface Paper {
   kind: 'invoice' | 'quote'
   ref: string
@@ -40,10 +42,13 @@ export function moment(iso: string): string {
 
 type Around = Pick<Paper, 'shop' | 'client' | 'seller'>
 
-const linesOf = (items: (SaleItem | QuoteItem)[], returns: SaleReturn[]): PaperLine[] => items.map((i) => ({
-  name: i.product_name, quantity: i.quantity, unit: i.unit_price, list: i.list_price, total: i.total_price,
-  returned: returns.reduce((sum, r) => (r.sale_item_id === i.id ? sum + r.quantity : sum), 0),
-}))
+const linesOf = (items: (SaleItem | QuoteItem)[], returns: SaleReturn[]): PaperLine[] => items.map((i) => {
+  const l = cartLine(i)
+  return {
+    name: l.pack ? `${l.name} (carton de ${l.pack})` : l.name, quantity: l.quantity, unit: l.unitPrice, list: l.listPrice, total: i.total_price,
+    returned: returns.reduce((sum, r) => (r.sale_item_id === i.id ? sum + r.quantity : sum), 0), ...(l.pack && { pack: l.pack }),
+  }
+})
 
 export const invoicePaper = (sale: Sale, items: SaleItem[], returns: SaleReturn[], around: Around): Paper => ({
   ...around, kind: 'invoice', ref: shortRef(sale.id), date: sale.sale_date, lines: linesOf(items, returns), total: sale.total_price,

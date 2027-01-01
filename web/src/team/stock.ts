@@ -1,4 +1,5 @@
 import { normalize } from '../format'
+import { inCartons } from '../packs'
 import type { Product } from './model'
 
 // Règles de la liste des produits : mêmes que ProductFilters.kt dans l'app Android.
@@ -27,3 +28,4 @@ export const categoriesOf = (products: Product[]) =>
 
 export const stockLabel = (p: Product) =>
   ({ out: 'Rupture de stock', low: `Stock faible : ${p.quantity}`, ok: `Stock : ${p.quantity}` })[levelOf(p)]
+  + (p.pack_size && p.quantity >= p.pack_size ? ` (${inCartons(p.quantity, p.pack_size)})` : '')

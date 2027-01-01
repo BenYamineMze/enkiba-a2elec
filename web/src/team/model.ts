@@ -13,6 +13,11 @@ export interface Product extends Row {
   low_stock_threshold: number
   /** Nom du fichier de la photo ; absent des lignes reçues avant cette colonne. */
   image?: string | null
+  /** Vente au carton : pièces par carton et prix du carton, toujours ensemble. */
+  pack_size?: number | null
+  pack_price?: number | null
+  /** Pièces à prévoir pour 100 invités (« Préparer une fête »). */
+  feast_per_100?: number | null
 }
 
 export interface Client extends Row {
@@ -40,6 +45,9 @@ interface Line extends Row {
   list_price: number
   unit_price: number
   total_price: number
+  /** Vendu au carton : copie de l'article ce jour-là. `quantity` et `unit_price` restent à la pièce. */
+  pack_size?: number | null
+  pack_price?: number | null
 }
 export interface SaleItem extends Line { sale_id: string }
 export interface QuoteItem extends Line { quote_id: string }

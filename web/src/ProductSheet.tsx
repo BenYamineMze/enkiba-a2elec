@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Product, Shop } from './api'
 import { artFor } from './art'
-import { categoryOf, tintFor, type List } from './catalog'
+import { categoryOf, packKey, tintFor, type List } from './catalog'
 import { formatPrice, whatsappLink } from './format'
 import { goesWith } from './goesWith'
 import { Icon } from './Icon'
+import type { Pack } from './packs'
 import { Pick } from './Pick'
 import { Picture } from './Picture'
 import { proposed, type Need } from './needs'
@@ -31,12 +32,13 @@ export function ProductSheet({ product, products, shop, list, change, onOpen, on
   const needs = useMemo(() => (trade === 'electrical' ? goesWith(product, products) : []), [trade, product, products])
   const art = artFor(product.name, product.category, trade)
   const tint = tintFor(art)
+  const chosen = !!product.pack && !!(list[product.id] || list[packKey(product.id)])
   const add = () => {
     if (added) return onList()
-    change(product.id, 1)
+    change(product.pack ? packKey(product.id) : product.id, 1)
     // Rien à proposer en plus : la fiche a fini son travail
     if (needs.length) setAdded(true)
-    else onDone()
+    else if (!product.pack) onDone()
   }
   return (
     <div className="sheet" ref={sheet}>
@@ -47,7 +49,8 @@ export function ProductSheet({ product, products, shop, list, change, onOpen, on
         <p className="price">{formatPrice(product.price)}<small>KMF</small></p>
         {product.available !== null && <p className={product.available ? 'stock gap' : 'stock gap no'}>{product.available ? 'Disponible au magasin' : 'En rupture pour le moment'}</p>}
         {product.description && <p className="about">{product.description}</p>}
-        <button className="btn" type="button" onClick={add}>{added ? 'Ajouté. Voir ma liste' : <><Icon name="plus" />Ajouter à ma liste</>}</button>
+        {product.pack && <Ways product={product} pack={product.pack} list={list} change={change} />}
+        <button className="btn" type="button" onClick={chosen ? onList : add}>{added || chosen ? 'Ajouté. Voir ma liste' : <><Icon name="plus" />{product.pack ? 'Ajouter un carton à ma liste' : 'Ajouter à ma liste'}</>}</button>
         <a className="ask" target="_blank" rel="noopener" href={whatsappLink(shop.phone, `Bonjour, une question sur l'article « ${product.name} » :`)}>Poser une question sur WhatsApp</a>
       </div>
       {needs.length > 0 && (
@@ -59,6 +62,14 @@ export function ProductSheet({ product, products, shop, list, change, onOpen, on
     </div>
   )
 }
+
+/** À la pièce ou au carton, chacun avec sa quantité. */
+const Ways = ({ product: { id, name, price }, pack, list, change }: { product: Product; pack: Pack; list: List; change: Props['change'] }) => (
+  <ul className="ways">
+    <li><div><b>Carton de {pack.size}</b><small>{formatPrice(pack.price)} KMF, soit {formatPrice(pack.price / pack.size)} la pièce</small></div><Pick name={`carton de ${name}`} quantity={list[packKey(id)] ?? 0} onChange={(d) => change(packKey(id), d)} /></li>
+    <li><div><b>À la pièce</b><small>{formatPrice(price)} KMF</small></div><Pick name={name} quantity={list[id] ?? 0} onChange={(d) => change(id, d)} /></li>
+  </ul>
+)
 
 function Companion({ need, list, change, onOpen }: { need: Need; list: List; change: Props['change']; onOpen: Props['onOpen'] }) {
   const [product, setProduct] = useState(() => proposed(need))

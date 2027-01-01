@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { formatPrice } from '../format'
-import { cartTotal, discountRate, itemCount, lineTotal, needsConfirmation, parsePrice, quantityOf, setPrice, setQuantity, type CartLine } from './cart'
+import { cartTotal, discountRate, itemCount, lineTotal, needsConfirmation, parsePrice, piecesOf, quantityOf, setPrice, setQuantity, type CartLine } from './cart'
 import type { Product } from './model'
 import type { ClientInput } from './outbox'
 import { Icon } from './icons'
@@ -61,7 +61,7 @@ function Checkout({ products, cart, onCart, onSell, onQuote, onClose }: Actions 
   const client = input ?? (quoting ? NOBODY : null)
   // Deux touches rapprochées ne font jamais deux ventes
   const busy = useRef(false)
-  const stockOf = (l: CartLine) => products.find((p) => p.id === l.productId)?.quantity ?? l.quantity
+  const stockOf = (l: CartLine) => products.find((p) => p.id === l.productId)?.quantity ?? piecesOf(l)
   const submit = async () => {
     if (busy.current) return
     if (client && !client.lastname.trim()) { setError('Le nom du client est obligatoire'); return }
@@ -86,13 +86,13 @@ function Checkout({ products, cart, onCart, onSell, onQuote, onClose }: Actions 
             <Segmented label="Document" value={mode} onChange={(m) => { setMode(m); setError('') }} options={{ sale: 'Vente', quote: 'Devis' }} />
             <ul className="group">
               {cart.map((l) => (
-                <li key={`${l.productId} ${l.unitPrice}`} className="cartline">
+                <li key={`${l.productId} ${l.pack} ${l.unitPrice}`} className="cartline">
                   <span className="label">
                     <b>{l.name}</b>
-                    <small>{formatPrice(l.unitPrice)}{l.unitPrice !== l.listPrice && <> <s>{formatPrice(l.listPrice)}</s></>} · {formatPrice(lineTotal(l))} KMF</small>
+                    <small>{l.pack && `Carton de ${l.pack} · `}{formatPrice(l.unitPrice)}{l.unitPrice !== l.listPrice && <> <s>{formatPrice(l.listPrice)}</s></>} · {formatPrice(lineTotal(l))} KMF</small>
                     <button className="link" type="button" aria-label={`Négocier le prix de ${l.name}`} onClick={() => setDeal(l)}>{l.unitPrice === l.listPrice ? 'Négocier' : 'Modifier le prix'}</button>
                   </span>
-                  <Stepper name={l.name} value={l.quantity} min={0} max={Math.max(l.quantity, stockOf(l))} onChange={(n) => onCart(setQuantity(cart, l, n, Math.max(l.quantity, stockOf(l))))} />
+                  <Stepper name={l.name} value={l.quantity} min={0} max={Math.max(l.quantity, Math.floor(stockOf(l) / (l.pack ?? 1)))} onChange={(n) => onCart(setQuantity(cart, l, n, Math.max(piecesOf(l), stockOf(l))))} />
                 </li>
               ))}
             </ul>
@@ -131,8 +131,8 @@ function Deal({ line, onDone }: { line: CartLine; onDone: (price: number | null)
       else onDone(price)
     }}>
       <h1>Négocier : {line.name}</h1>
-      <p>Prix catalogue {formatPrice(line.listPrice)} KMF · quantité {line.quantity}</p>
-      <PriceField value={text} onChange={(v) => { setText(v); setConfirm(false) }} onReset={() => onDone(line.listPrice)} />
+      <p>{line.pack ? `Carton de ${line.pack}` : 'Prix catalogue'} {formatPrice(line.listPrice)} KMF · quantité {line.quantity}</p>
+      <PriceField packed={!!line.pack} value={text} onChange={(v) => { setText(v); setConfirm(false) }} onReset={() => onDone(line.listPrice)} />
       {confirm && price !== null && <p className="notice" role="alert">Remise de {Math.round(discountRate(line.listPrice, price) * 100)} % sur le prix catalogue. Touchez à nouveau pour confirmer.</p>}
       <button className="btn" disabled={price === null}>{confirm ? 'Confirmer la remise' : 'Appliquer'}</button>
       <button className="quiet" type="button" onClick={() => onDone(null)}>Annuler</button>
