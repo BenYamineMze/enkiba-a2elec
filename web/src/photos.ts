@@ -1,4 +1,5 @@
-import accueil from './photos/accueil.webp'
+import allume from './photos/accueil.webp'
+import eteint from './photos/accueil-eteint.webp'
 import cables from './photos/cables.webp'
 import eclairage from './photos/eclairage.webp'
 import interrupteurs from './photos/interrupteurs.webp'
@@ -7,7 +8,7 @@ import tableaux from './photos/tableaux.webp'
 
 // Photos d'ambiance (licence Unsplash), pour l'accueil et les rayons. Jamais sur la fiche d'un
 // article : le client croirait acheter exactement ce qu'il voit.
-export const COVER = accueil
+export const COVER = { on: allume, off: eteint }
 
 /** `shifted` : le sujet de la photo est poussé à droite, à côté du texte ; valeur : sa hauteur dans l'image. */
 export interface AislePhoto { src: string; shifted?: string }
