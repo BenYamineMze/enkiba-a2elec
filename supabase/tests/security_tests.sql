@@ -449,6 +449,14 @@ begin
     end;
   end loop;
 
+  -- Métier : neutre par défaut, et l'admin de la boutique ne le change pas
+  if public.storefront(v_slug) -> 'shop' ->> 'trade' = 'general' then ok := ok + 1; else failures := failures || 'métier par défaut'; end if;
+  begin
+    update public.shops set trade = 'food' where id = v_shop_a;
+    failures := failures || 'admin change le métier de sa boutique';
+  exception when raise_exception then ok := ok + 1;
+  end;
+
   -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
   begin
     insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
@@ -480,7 +488,7 @@ begin
   execute 'set local role anon';
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
-  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'socials', 'title']
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'socials', 'title', 'trade']
      and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;
@@ -669,6 +677,16 @@ begin
   update public.shops set suspended_at = null where id = v_shop_a;
   get diagnostics v_n = row_count;
   if v_n = 1 then ok := ok + 1; else failures := failures || 'super-admin réactive une boutique'; end if;
+  begin
+    update public.shops set trade = 'food' where id = v_shop_a;
+    if (select o.trade from public.shop_overview() o where o.shop_id = v_shop_a) = 'food' then ok := ok + 1; else failures := failures || 'super-admin change le métier'; end if;
+  exception when others then failures := failures || ('super-admin change le métier : ' || sqlerrm);
+  end;
+  begin
+    update public.shops set trade = 'inconnu' where id = v_shop_a;
+    failures := failures || 'métier inconnu accepté';
+  exception when check_violation then ok := ok + 1;
+  end;
   execute 'reset role';
 
   -- ---------------------------------------------------------------- rattachement à une boutique
