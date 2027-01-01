@@ -29,6 +29,9 @@ public class Product implements Serializable {
     private transient int soldQuantity;
     @Expose @SerializedName("low_stock_threshold")
     private int lowStockThreshold;
+    // Photo : nom du fichier dans le stockage. Modifiée seulement en ligne (ProductPhotoRepository)
+    @Expose @SerializedName("image")
+    private String image;
 
     // --- Champs de Synchronisation ---
     // Correspondance avec le champ 'updated_at' de Supabase
@@ -84,6 +87,7 @@ public class Product implements Serializable {
         this.qr_code = other.qr_code;
         this.soldQuantity = other.soldQuantity;
         this.lowStockThreshold = other.lowStockThreshold;
+        this.image = other.image;
     }
 
     // [IMPORTANT] C'est le constructeur utilisé pour CRÉER un nouveau produit
@@ -130,6 +134,9 @@ public class Product implements Serializable {
 
     public int getLowStockThreshold() { return lowStockThreshold; }
     public void setLowStockThreshold(int lowStockThreshold) { this.lowStockThreshold = lowStockThreshold; }
+
+    public String getImage() { return image; }
+    public void setImage(String image) { this.image = image; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

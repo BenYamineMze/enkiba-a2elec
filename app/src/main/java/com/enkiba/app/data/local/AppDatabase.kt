@@ -56,7 +56,7 @@ import com.enkiba.app.utils.SynchronizationManager
         ProductCostEntity::class, SaleItemCostEntity::class,
         InventorySessionEntity::class, InventoryCountEntity::class, ChatMessageEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -127,9 +127,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 14 → 15 : photo des articles (reçue à la synchro suivante, voir le curseur « products_image »). */
+        @JvmField
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `image` TEXT")
+            }
+        }
+
         /** Migrations du schéma, dans l'ordre. */
         @JvmField
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
 
         @Volatile
         private var instance: AppDatabase? = null

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
@@ -39,10 +40,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.enkiba.app.models.Product
 import com.enkiba.app.ui.components.EmptyState
 import com.enkiba.app.ui.components.ListRow
+import com.enkiba.app.ui.components.ProductPhoto
 import com.enkiba.app.ui.components.ProgressRing
 import com.enkiba.app.ui.components.ScreenHeader
 import com.enkiba.app.ui.components.FilterPill
@@ -203,8 +206,11 @@ private fun ProductRow(p: Product, isAdmin: Boolean, actions: ProductsActions) {
         subtitleColor = if (level == StockLevel.OK) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
         onClick = { actions.onOpen(p) },
         leading = {
-            ProgressRing(ratio, size = 52.dp, strokeWidth = 6.dp, color = ringColor, trackColor = trackColor) {
-                Text("${Math.round(ratio * 100)}%", style = MaterialTheme.typography.labelSmall, color = textColor)
+            ProgressRing(ratio, size = 56.dp, strokeWidth = 5.dp, color = ringColor, trackColor = trackColor) {
+                // L'anneau garde le niveau de stock autour de la photo
+                ProductPhoto(p.image, Modifier.size(42.dp).clip(CircleShape)) {
+                    Text("${Math.round(ratio * 100)}%", style = MaterialTheme.typography.labelSmall, color = textColor)
+                }
             }
         },
         trailing = {

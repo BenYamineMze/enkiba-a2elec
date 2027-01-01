@@ -28,6 +28,7 @@ public class AuditLogEntry {
     @SerializedName("created_at")
     private String createdAt;
 
+    public String getId() { return id; }
     public String getCreatedAt() { return createdAt; }
 
     /** Une valeur jsonb : la chaîne elle-même si c'est une chaîne JSON, sinon son texte JSON. */

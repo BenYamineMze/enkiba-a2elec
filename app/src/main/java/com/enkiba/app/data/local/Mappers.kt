@@ -47,6 +47,7 @@ object Mappers {
         qr_code = e.qrCode
         initial_stock = e.initialStock
         lowStockThreshold = e.lowStockThreshold
+        image = e.image
         updatedAt = e.updatedAt
         deletedAt = e.deletedAt
         syncStatus = e.syncStatus
@@ -71,6 +72,7 @@ object Mappers {
         updatedAt = updatedAt,
         deletedAt = p.deletedAt,
         syncStatus = syncStatus,
+        image = p.image,
     )
 
     // --- Utilisateurs (cache local) ---

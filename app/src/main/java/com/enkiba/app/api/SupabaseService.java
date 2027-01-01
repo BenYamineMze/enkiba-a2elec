@@ -30,6 +30,7 @@ import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.Headers;
@@ -96,6 +97,20 @@ public interface SupabaseService {
     @PATCH("rest/v1/products")
     Call<List<ProductVisibilityRow>> updateProductVisibility(@Query("id") String idFilter, @Query("shop_id") String shopFilter,
                                                              @Query("select") String select, @Body Map<String, Object> fields);
+
+    /** Photo d'un article (admin) : fichier public, nommé au hasard et jamais réécrit. */
+    @Headers("Cache-Control: max-age=31536000")
+    @POST("storage/v1/object/products/{path}")
+    Call<Void> uploadProductPhoto(@Path(value = "path", encoded = true) String path, @Body okhttp3.RequestBody file);
+
+    /** Mise à jour volontairement distincte de la synchro : elle ne passe jamais par les modifications en attente. */
+    @Headers({"Content-Type: application/json", "Prefer: return=representation"})
+    @PATCH("rest/v1/products")
+    Call<List<Product>> updateProductImage(@Query("id") String idFilter, @Query("shop_id") String shopFilter,
+                                           @Query("select") String select, @Body okhttp3.RequestBody fields);
+
+    @DELETE("storage/v1/object/products/{path}")
+    Call<Void> deleteProductPhoto(@Path(value = "path", encoded = true) String path);
 
     /** « Mon profil » : prénom, nom, téléphone (la policy limite à son propre profil). */
     @Headers({"Content-Type: application/json", "Prefer: return=representation"})
@@ -176,28 +191,29 @@ public interface SupabaseService {
     // 3. SYNCHRONISATION DESCENDANTE (PULL)
     // Incrémental : updated_at (ou created_at pour audit_log) >= curseur, trié, par pages.
     // since = "gte.<horodatage serveur>", order = "updated_at.asc,id.asc"
+    // after = "gt.<identifiant>" à l'intérieur d'un même horodatage, sinon null (voir PullPager)
     // ======================================================================
 
     @GET("rest/v1/products")
     Call<List<Product>> pullProducts(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                     @Query("order") String order, @Query("limit") int limit);
+                                     @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/clients")
     Call<List<Client>> pullClients(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                   @Query("order") String order, @Query("limit") int limit);
+                                   @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/sales")
     Call<List<SaleHeader>> pullSales(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                     @Query("order") String order, @Query("limit") int limit);
+                                     @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/sale_items")
     Call<List<SaleItem>> pullSaleItems(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                       @Query("order") String order, @Query("limit") int limit);
+                                       @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     // Discussion de la boutique
     @GET("rest/v1/chat_messages")
     Call<List<ChatMessageRow>> pullChatMessages(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                                @Query("order") String order, @Query("limit") int limit);
+                                                @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @Headers("Content-Type: application/json")
     @POST("rest/v1/chat_messages")
@@ -215,36 +231,36 @@ public interface SupabaseService {
     // Inventaire : sessions et comptages de la boutique (tous les membres)
     @GET("rest/v1/inventory_sessions")
     Call<List<InventorySessionRow>> pullInventorySessions(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                                          @Query("order") String order, @Query("limit") int limit);
+                                                          @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/inventory_counts")
     Call<List<InventoryCountRow>> pullInventoryCounts(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                                      @Query("order") String order, @Query("limit") int limit);
+                                                      @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     // Prix d'achat : la RLS ne renvoie rien à un vendeur (l'app ne les demande qu'aux admins)
     @GET("rest/v1/product_costs")
     Call<List<ProductCostRow>> pullProductCosts(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                                @Query("order") String order, @Query("limit") int limit);
+                                                @Query("product_id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/sale_item_costs")
     Call<List<SaleItemCostRow>> pullSaleItemCosts(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                                  @Query("order") String order, @Query("limit") int limit);
+                                                  @Query("sale_item_id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/sale_returns")
     Call<List<SaleReturn>> pullSaleReturns(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                           @Query("order") String order, @Query("limit") int limit);
+                                           @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/quotes")
     Call<List<Quote>> pullQuotes(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                 @Query("order") String order, @Query("limit") int limit);
+                                 @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/quote_items")
     Call<List<QuoteItem>> pullQuoteItems(@Query("shop_id") String shopFilter, @Query("updated_at") String since,
-                                         @Query("order") String order, @Query("limit") int limit);
+                                         @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     @GET("rest/v1/audit_log?entity=eq.product")
     Call<List<AuditLogEntry>> pullProductAuditLog(@Query("shop_id") String shopFilter, @Query("created_at") String since,
-                                                  @Query("order") String order, @Query("limit") int limit);
+                                                  @Query("id") String after, @Query("order") String order, @Query("limit") int limit);
 
     // ======================================================================
     // 4. SYNCHRONISATION ASCENDANTE (PUSH)

@@ -2,10 +2,13 @@ package com.enkiba.app.ui.products
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.enkiba.app.data.repository.ProductFormRepository
+import com.enkiba.app.data.repository.ProductPhotoRepository
 import com.enkiba.app.data.repository.StorefrontRepository
 import com.enkiba.app.data.repository.StorefrontResult
 import com.enkiba.app.models.Product
@@ -29,7 +32,11 @@ data class ProductDetailUiState(
     val cost: Double? = null,
     /** Présence sur le site vitrine ; null si la boutique n'est pas en ligne, ou sans connexion. */
     val site: SiteVisibility? = null,
+    /** Photo en cours de changement (admin) ; null si la feuille est fermée. */
+    val photo: PhotoEditor? = null,
 )
+
+data class PhotoEditor(val preview: Bitmap? = null, val busy: String? = null, val error: String? = null)
 
 data class SiteVisibility(val visible: Boolean, val saving: Boolean = false, val error: String? = null)
 
@@ -37,6 +44,11 @@ class ProductDetailViewModel(application: Application) : AndroidViewModel(applic
 
     private val repository = ProductFormRepository(application)
     private val storefront = StorefrontRepository(application)
+
+    private val photos = ProductPhotoRepository(application)
+
+    /** Nouvelle photo déjà réduite, envoyée seulement quand l'admin l'enregistre. */
+    private var nextPhoto: ByteArray? = null
 
     private val _state = MutableStateFlow(ProductDetailUiState(isAdmin = SessionManager(application).isAdmin))
     val state: StateFlow<ProductDetailUiState> = _state.asStateFlow()
@@ -58,6 +70,53 @@ class ProductDetailViewModel(application: Application) : AndroidViewModel(applic
             _state.update { it.copy(site = if (row.shop?.online == true) SiteVisibility(row.visible) else null) }
         }
     }
+
+    fun openPhoto() {
+        nextPhoto = null
+        _state.update { it.copy(photo = PhotoEditor()) }
+    }
+
+    /** Un envoi commencé va au bout : la feuille reste ouverte jusqu'au résultat. */
+    fun closePhoto() = _state.update { if (it.photo?.busy != null) it else it.copy(photo = null) }
+
+    fun photoProblem(message: String) = editPhoto { it.copy(error = message) }
+
+    fun pickPhoto(uri: Uri) {
+        // Feuille recréée si Android a fermé l'app pendant la prise de vue
+        _state.update { it.copy(photo = (it.photo ?: PhotoEditor()).copy(busy = "Préparation…", error = null)) }
+        viewModelScope.launch {
+            val bytes = photos.prepare(uri)
+            if (bytes == null) {
+                editPhoto { it.copy(busy = null, error = "Cette photo n'a pas pu être lue. Choisissez-en une autre.") }
+                return@launch
+            }
+            nextPhoto = bytes
+            val preview = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+            editPhoto { PhotoEditor(preview = preview) }
+        }
+    }
+
+    fun savePhoto() = nextPhoto?.let { sendPhoto(it, "Envoi…") }
+
+    fun removePhoto() = sendPhoto(null, "Retrait…")
+
+    private fun sendPhoto(bytes: ByteArray?, busy: String) {
+        val product = _state.value.product ?: return
+        if (_state.value.photo == null || _state.value.photo?.busy != null) return
+        editPhoto { it.copy(busy = busy, error = null) }
+        viewModelScope.launch {
+            val problem = photos.save(product, bytes)
+            if (problem != null) {
+                editPhoto { it.copy(busy = null, error = problem) }
+                return@launch
+            }
+            nextPhoto = null
+            val fresh = repository.load(product.id)
+            _state.update { it.copy(product = fresh ?: it.product, photo = null) }
+        }
+    }
+
+    private fun editPhoto(change: (PhotoEditor) -> PhotoEditor) = _state.update { s -> s.copy(photo = s.photo?.let(change)) }
 
     /** Affiche ou retire l'article du site ; l'interrupteur revient en arrière si le serveur refuse. */
     fun setVisible(visible: Boolean) {
