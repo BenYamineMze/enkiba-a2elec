@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.enkiba.app.ui.house.HouseActivity
 import com.enkiba.app.ui.storefront.StorefrontActivity
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.utils.SessionManager
@@ -30,6 +31,7 @@ class ShopActivity : ComponentActivity() {
                 ShopScreen(
                     state = state, onChange = viewModel::update, onSave = viewModel::save, onBack = ::finish,
                     onStorefront = { startActivity(Intent(this, StorefrontActivity::class.java)) },
+                    onHouse = { startActivity(Intent(this, HouseActivity::class.java)) },
                 )
             }
         }
