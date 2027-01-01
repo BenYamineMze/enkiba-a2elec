@@ -9,13 +9,21 @@
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Content-Security-Policy "default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data: https://*.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
 		-Server
 	}
 
 	# Fichiers au nom unique : gardés longtemps ; un ancien fichier absent répond 404
 	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# App de l'équipe (PWA)
+	redir /app /app/
+	handle /app/* {
+		header Cache-Control no-cache
+		try_files {path} /app/index.html
 		file_server
 	}
 

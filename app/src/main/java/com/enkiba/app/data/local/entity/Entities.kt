@@ -28,6 +28,8 @@ data class ProductEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: String?,
     @ColumnInfo(name = "deleted_at") val deletedAt: String?,
     @ColumnInfo(name = "sync_status") val syncStatus: String,
+    // Photo : nom du fichier dans le stockage (« <boutique>/<photo>.webp »), null sans photo
+    val image: String? = null,
 )
 
 // Cache local des noms d'utilisateurs (affichage des vendeurs) ; jamais synchronisé

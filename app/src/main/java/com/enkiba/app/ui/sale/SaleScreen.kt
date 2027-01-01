@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +71,7 @@ import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.FilterPill
 import com.enkiba.app.ui.components.IconBadge
 import com.enkiba.app.ui.components.PrimaryButton
+import com.enkiba.app.ui.components.ProductPhoto
 import com.enkiba.app.ui.components.ScreenHeader
 import com.enkiba.app.ui.components.SearchField
 import com.enkiba.app.ui.components.SegmentedTabs
@@ -242,10 +244,13 @@ private fun ProductCard(product: Product, inCart: Int, onClick: () -> Unit, onAd
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier.fillMaxWidth().height(72.dp).clip(MaterialTheme.shapes.medium).background(tile.container),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = tile.content, modifier = Modifier.size(30.dp)) }
+        // Même hauteur avec ou sans photo : les cartes d'une rangée restent alignées
+        val picture = Modifier.fillMaxWidth().height(104.dp).clip(MaterialTheme.shapes.medium)
+        ProductPhoto(product.image, picture, contentScale = ContentScale.Fit) {
+            Box(picture.background(tile.container), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = tile.content, modifier = Modifier.size(34.dp))
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(product.name.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.enkiba.app.BuildConfig
 import com.enkiba.app.ui.components.EmptyState
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
@@ -39,29 +42,38 @@ import com.enkiba.app.ui.components.enkibaSwitchColors
 import com.enkiba.app.ui.theme.EnkibaTheme
 import com.enkiba.app.ui.theme.Spacing
 
+class StorefrontActions(
+    val onChange: ((StorefrontForm) -> StorefrontForm) -> Unit = {},
+    val onSave: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onBack: () -> Unit = {},
+    val onPlaceChange: (String) -> Unit = {},
+    val onLocate: () -> Unit = {},
+    val onOpenLink: (String) -> Unit = {},
+    val onShareLink: (String) -> Unit = {},
+)
+
 /** « Site vitrine » (admin) : mise en ligne et contenu de la page publique de la boutique. */
 @Composable
 fun StorefrontScreen(
     state: StorefrontUiState,
-    onChange: ((StorefrontForm) -> StorefrontForm) -> Unit,
-    onSave: () -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
+    actions: StorefrontActions,
 ) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(title = "Site vitrine", subtitle = "Page publique de la boutique", onBack = onBack)
+            ScreenHeader(title = "Site vitrine", subtitle = "Page publique de la boutique", onBack = actions.onBack)
             when {
                 state.loading -> Loader(Modifier.padding(48.dp))
-                state.loadError != null -> EmptyState(state.loadError, actionLabel = "Réessayer", onAction = onRetry)
-                else -> Settings(state, onChange, onSave)
+                state.loadError != null -> EmptyState(state.loadError, actionLabel = "Réessayer", onAction = actions.onRetry)
+                else -> Settings(state, actions)
             }
         }
     }
 }
 
 @Composable
-private fun Settings(state: StorefrontUiState, onChange: ((StorefrontForm) -> StorefrontForm) -> Unit, onSave: () -> Unit) {
+private fun Settings(state: StorefrontUiState, actions: StorefrontActions) {
+    val onChange = actions.onChange
     val f = state.form
     val colors = EnkibaTheme.colors
     val enabled = !state.saving
@@ -73,8 +85,16 @@ private fun Settings(state: StorefrontUiState, onChange: ((StorefrontForm) -> St
                     detail = "Tout le monde peut voir vos articles et vos prix.",
                     checked = f.online, enabled = enabled, onChange = { on -> onChange { it.copy(online = on) } },
                 )
-                if (state.slug.isNotEmpty()) {
-                    Text("Adresse de la page : /${state.slug}", style = MaterialTheme.typography.titleSmall, color = colors.link)
+                // Liens seulement quand le site est vraiment en ligne, pas dès que l'interrupteur bouge
+                if (state.published && state.slug.isNotEmpty()) {
+                    val url = BuildConfig.SITE_URL + state.slug
+                    Column {
+                        Text(url.removePrefix("https://"), style = MaterialTheme.typography.titleSmall)
+                        Row {
+                            TextButton(onClick = { actions.onOpenLink(url) }, contentPadding = PaddingValues(end = Spacing.lg)) { Text("Voir la page", color = colors.link) }
+                            TextButton(onClick = { actions.onShareLink(url) }) { Text("Partager l'adresse", color = colors.link) }
+                        }
+                    }
                 }
                 Text(
                     "Les quantités en stock, les prix d'achat, les ventes et les clients ne sont jamais publiés.",
@@ -113,7 +133,10 @@ private fun Settings(state: StorefrontUiState, onChange: ((StorefrontForm) -> St
                 )
             }
         }
-        val feedback = state.error ?: if (state.saved) "Réglages enregistrés" else null
+        NewsSection(f.news, enabled) { news -> onChange { it.copy(news = news) } }
+        SocialsSection(f.socials, enabled) { socials -> onChange { it.copy(socials = socials) } }
+        PlaceSection(state, enabled, actions.onPlaceChange, actions.onLocate, actions.onOpenLink)
+        val feedback = state.error ?: if (!state.saved) null else if (state.published) "Enregistré : le site est en ligne" else "Enregistré : le site est hors ligne"
         if (feedback != null) {
             Text(
                 feedback,
@@ -123,7 +146,7 @@ private fun Settings(state: StorefrontUiState, onChange: ((StorefrontForm) -> St
             )
         }
         if (state.saving) Loader(Modifier.height(52.dp))
-        else PrimaryButton("Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
+        else PrimaryButton("Enregistrer", onClick = actions.onSave, modifier = Modifier.fillMaxWidth())
         Text(
             "L'adresse et le téléphone du site viennent de « Ma boutique ». Pour retirer un article du site, ouvrez sa fiche.",
             style = MaterialTheme.typography.bodySmall,
@@ -163,6 +186,6 @@ private fun Loader(modifier: Modifier) {
 @Composable
 private fun StorefrontPreview() {
     EnkibaTheme {
-        StorefrontScreen(StorefrontUiState(loading = false, slug = "a2elec", form = StorefrontForm(online = true)), {}, {}, {}, {})
+        StorefrontScreen(StorefrontUiState(loading = false, slug = "a2elec", published = true, form = StorefrontForm(online = true)), StorefrontActions())
     }
 }

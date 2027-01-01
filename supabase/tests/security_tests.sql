@@ -173,6 +173,15 @@ begin
     failures := failures || 'vendeur ouvre un inventaire';
   exception when insufficient_privilege then ok := ok + 1;
   end;
+  -- L'app Android envoie la date du comptage dès la création (essai annulé aussitôt)
+  begin
+    insert into public.inventory_counts (id, shop_id, session_id, product_id, counted, expected, counted_by, counted_at)
+      values (gen_random_uuid(), v_shop_a, v_inv, v_product, 1, 1, v_seller_a, now());
+    raise exception 'annulé' using errcode = 'ZZ001';
+  exception
+    when sqlstate 'ZZ001' then ok := ok + 1;
+    when others then failures := failures || ('comptage daté à la création : ' || sqlerrm);
+  end;
   insert into public.inventory_counts (shop_id, session_id, product_id, counted, expected, counted_by)
     values (v_shop_a, v_inv, v_product, 5, 7, v_seller_a);
   ok := ok + 1;
@@ -376,14 +385,103 @@ begin
   exception when insufficient_privilege then ok := ok + 1;
   end;
   update public.shops set storefront_online = true where id = v_shop_a;
+
+  -- Position du magasin : l'admin la pose, entière et possible
+  begin
+    update public.shops set geo_lat = -11.70216, geo_lng = 43.25506 where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'location' = '{"lat": -11.70216, "lng": 43.25506}'::jsonb then ok := ok + 1; else failures := failures || 'position absente du site'; end if;
+  exception when others then failures := failures || ('admin pose la position : ' || sqlerrm);
+  end;
+  begin
+    update public.shops set geo_lat = null where id = v_shop_a;
+    failures := failures || 'position à moitié remplie';
+  exception when check_violation then ok := ok + 1;
+  end;
+
+  -- Annonces : celles qui sont finies ne sortent pas, et la forme est contrôlée
+  begin
+    update public.shops set announcements = '[{"text": "En cours", "until": null}, {"text": "Finie", "until": "2020-01-01"}, {"text": "Plus tard", "until": "2999-12-31"}]' where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'announcements' = '["En cours", "Plus tard"]'::jsonb then ok := ok + 1; else failures := failures || ('annonces publiques : ' || coalesce((public.storefront(v_slug) -> 'shop' -> 'announcements')::text, 'null')); end if;
+  exception when others then failures := failures || ('admin écrit les annonces : ' || sqlerrm);
+  end;
+  for v_n in 1..6 loop
+    begin
+      update public.shops set announcements = (array[
+        '{"text": "a"}', '[{"text": ""}]', '[{"text": 5}]', '[{"until": null}]', '[{"text": "a", "until": "demain"}]',
+        jsonb_build_array(jsonb_build_object('text', repeat('a', 81)))::text])[v_n]::jsonb where id = v_shop_a;
+      failures := failures || ('annonce mal formée acceptée, cas ' || v_n);
+    exception when check_violation then ok := ok + 1;
+    end;
+  end loop;
+
+  -- Maison interactive : les projets éteints ne sortent pas, et la forme est contrôlée
+  begin
+    if public.storefront(v_slug) -> 'shop' -> 'house' = 'null'::jsonb then ok := ok + 1; else failures := failures || 'maison d''origine'; end if;
+    update public.shops set house = '[{"id": "prise", "on": true, "lines": [{"auto": "fil"}]}, {"id": "perso-1", "on": false, "title": "Brouillon"}]' where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'house' = '[{"id": "prise", "on": true, "lines": [{"auto": "fil"}]}]'::jsonb then ok := ok + 1; else failures := failures || ('maison publique : ' || coalesce((public.storefront(v_slug) -> 'shop' -> 'house')::text, 'null')); end if;
+  exception when others then failures := failures || ('admin règle la maison : ' || sqlerrm);
+  end;
+  for v_n in 1..8 loop
+    begin
+      update public.shops set house = (array[
+        '{"id": "prise", "on": true}', '[]', '[{"on": true}]', '[{"id": 5, "on": true}]', '[{"id": "prise"}]', '[{"id": "prise", "on": "oui"}]',
+        '[{"id": "prise", "on": true, "title": ""}]',
+        jsonb_build_array(jsonb_build_object('id', 'prise', 'on', true, 'text', repeat('a', 81)))::text])[v_n]::jsonb where id = v_shop_a;
+      failures := failures || ('maison mal formée acceptée, cas ' || v_n);
+    exception when check_violation then ok := ok + 1;
+    end;
+  end loop;
+
+  -- Réseaux sociaux : seuls les liens renseignés sortent, et chacun mène bien sur son réseau
+  begin
+    if public.storefront(v_slug) -> 'shop' -> 'socials' = '{}'::jsonb then ok := ok + 1; else failures := failures || 'réseaux vides'; end if;
+    update public.shops set social_tiktok = 'https://www.tiktok.com/@essai', social_facebook = 'https://www.facebook.com/profile.php?id=123' where id = v_shop_a;
+    if public.storefront(v_slug) -> 'shop' -> 'socials' = '{"tiktok": "https://www.tiktok.com/@essai", "facebook": "https://www.facebook.com/profile.php?id=123"}'::jsonb then ok := ok + 1; else failures := failures || ('réseaux publics : ' || coalesce((public.storefront(v_slug) -> 'shop' -> 'socials')::text, 'null')); end if;
+  exception when others then failures := failures || ('admin règle les réseaux : ' || sqlerrm);
+  end;
+  for v_n in 1..6 loop
+    begin
+      update public.shops set social_facebook = (array[
+        'javascript:alert(1)', 'http://www.facebook.com/essai', 'https://www.facebook.com.exemple.com/essai',
+        'https://www.facebook.com/l.php?u=https://exemple.com', 'https://www.tiktok.com/@essai', ''])[v_n] where id = v_shop_a;
+      failures := failures || ('lien de réseau accepté, cas ' || v_n);
+    exception when check_violation then ok := ok + 1;
+    end;
+  end loop;
+
+  -- Photos : l'admin range dans le dossier de sa boutique, et l'article ne montre que ces fichiers
+  begin
+    insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product || '.webp');
+    update public.products set image = v_shop_a || '/' || v_product || '.webp' where id = v_product;
+    ok := ok + 1;
+  exception when others then failures := failures || ('admin ajoute une photo : ' || sqlerrm);
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('products', v_shop_b || '/' || v_product || '.webp');
+    failures := failures || 'admin A range une photo chez B';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+  begin
+    update public.products set image = v_shop_b || '/' || v_product || '.webp' where id = v_product;
+    failures := failures || 'article avec la photo d''une autre boutique';
+  exception when check_violation then ok := ok + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_seller_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    insert into storage.objects (bucket_id, name) values ('products', v_shop_a || '/' || v_product2 || '.webp');
+    failures := failures || 'vendeur range une photo';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
   execute 'reset role';
 
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   execute 'set local role anon';
   v_site := public.storefront(v_slug);
   -- Liste fermée des champs : tout ajout doit être un choix, pas un oubli
-  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'hours', 'name', 'phone', 'slug', 'title']
-     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'name', 'price']
+  if (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'shop') k) = array['address', 'announcements', 'hours', 'house', 'location', 'name', 'phone', 'slug', 'socials', 'title']
+     and (select array_agg(k order by k) from jsonb_object_keys(v_site -> 'products' -> 0) k) = array['available', 'category', 'description', 'id', 'image', 'name', 'price']
   then ok := ok + 1; else failures := failures || ('champs publics inattendus : ' || coalesce(v_site::text, 'null')); end if;
   if v_site -> 'products' -> 0 ->> 'available' = 'true' then ok := ok + 1; else failures := failures || 'disponibilité publique'; end if;
   begin

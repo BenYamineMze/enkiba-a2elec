@@ -36,6 +36,14 @@ class ProductDetailActivity : ComponentActivity() {
                     state = state,
                     onBack = ::finish,
                     onVisibleChange = viewModel::setVisible,
+                    photoActions = PhotoActions(
+                        onOpen = viewModel::openPhoto,
+                        onClose = viewModel::closePhoto,
+                        onPicked = viewModel::pickPhoto,
+                        onSave = { viewModel.savePhoto() },
+                        onRemove = viewModel::removePhoto,
+                        onProblem = viewModel::photoProblem,
+                    ),
                     onSell = { p -> startActivity(Intent(this, SaleActivity::class.java).putExtra(SaleActivity.EXTRA_PRODUCT_ID, p.id)) },
                     onEdit = { p -> startActivity(Intent(this, ProductFormActivity::class.java).putExtra(ProductFormActivity.EXTRA_PRODUCT_ID, p.id)) },
                 )

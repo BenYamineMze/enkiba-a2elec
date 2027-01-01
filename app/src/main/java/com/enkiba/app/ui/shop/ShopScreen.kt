@@ -41,6 +41,7 @@ fun ShopScreen(
     onChange: ((ShopForm) -> ShopForm) -> Unit,
     onSave: () -> Unit,
     onStorefront: () -> Unit,
+    onHouse: () -> Unit,
     onBack: () -> Unit,
 ) {
     val f = state.form
@@ -96,6 +97,7 @@ fun ShopScreen(
                     PrimaryButton("Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
                 }
                 SecondaryButton("Site vitrine", onClick = onStorefront, modifier = Modifier.fillMaxWidth())
+                SecondaryButton("Ma maison", onClick = onHouse, modifier = Modifier.fillMaxWidth())
                 Text(
                     "Une connexion internet est nécessaire pour enregistrer.",
                     style = MaterialTheme.typography.bodySmall,

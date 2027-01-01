@@ -45,6 +45,10 @@ interface ProductRoomDao {
     @Query("UPDATE products SET deleted_at = :now, updated_at = :now, sync_status = 'pending' WHERE id = :id")
     fun markDeleted(id: String, now: String): Int
 
+    /** Photo déjà enregistrée sur le serveur : rien à renvoyer. */
+    @Query("UPDATE products SET image = :image WHERE id = :id")
+    fun setImage(id: String, image: String?): Int
+
     @Query("DELETE FROM products WHERE id = :id")
     fun deletePhysically(id: String)
 

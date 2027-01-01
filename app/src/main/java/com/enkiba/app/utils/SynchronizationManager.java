@@ -416,8 +416,8 @@ public class SynchronizationManager {
 
     private void pullChat(String shop, String shopFilter) {
         pullTable(shop, "chat_messages",
-                since -> supabaseService.pullChatMessages(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                ChatMessageRow::getUpdatedAt, r -> {
+                (since, after) -> supabaseService.pullChatMessages(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                ChatMessageRow::getUpdatedAt, ChatMessageRow::getId, r -> {
                     if (r.getId() == null || r.getSenderId() == null || r.getBody() == null || r.getCreatedAt() == null) return;
                     chatDao.applyRemote(new ChatMessageEntity(r.getId(), r.getShopId(), r.getSenderId(), r.getBody(),
                             r.getCreatedAt(), r.getUpdatedAt(), r.getDeletedAt(), "synced"));
@@ -637,9 +637,9 @@ public class SynchronizationManager {
     private static final String PULL_ORDER = "updated_at.asc,id.asc";
     private static final String EPOCH = "1970-01-01T00:00:00+00:00";
 
-    /** Requête d'une page à partir d'un curseur (filtre PostgREST "gte.<horodatage>"). */
+    /** Requête d'une page (filtres PostgREST sur l'horodatage et, si besoin, sur l'identifiant). */
     private interface PageFetcher<T> {
-        retrofit2.Call<List<T>> fetch(String since);
+        retrofit2.Call<List<T>> fetch(String since, String after);
     }
 
     /**
@@ -656,39 +656,41 @@ public class SynchronizationManager {
         String shopFilter = "eq." + shop;
 
         pullShopDetails(shopFilter);
-        pullTable(shop, "products",
-                since -> supabaseService.pullProducts(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                Product::getUpdatedAt, syncDao::insertOrUpdateProduct);
+        // Curseur propre aux photos : après la mise à jour de l'app, le catalogue est relu une
+        // fois en entier pour recevoir la photo des articles déjà présents sur le téléphone
+        pullTable(shop, "products_image",
+                (since, after) -> supabaseService.pullProducts(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                Product::getUpdatedAt, Product::getId, syncDao::insertOrUpdateProduct);
         pullTable(shop, "clients",
-                since -> supabaseService.pullClients(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                Client::getUpdatedAt, syncDao::upsertClient);
+                (since, after) -> supabaseService.pullClients(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                Client::getUpdatedAt, Client::getId, syncDao::upsertClient);
         pullTable(shop, "sales",
-                since -> supabaseService.pullSales(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                SaleHeader::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeSale(r.getId()); else syncDao.upsertSale(r); });
+                (since, after) -> supabaseService.pullSales(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                SaleHeader::getUpdatedAt, SaleHeader::getId, r -> { if (r.getArchivedAt() != null) archiveDao.removeSale(r.getId()); else syncDao.upsertSale(r); });
         pullTable(shop, "sale_items",
-                since -> supabaseService.pullSaleItems(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                SaleItem::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeSaleItem(r.getId()); else syncDao.upsertSaleItem(r); });
+                (since, after) -> supabaseService.pullSaleItems(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                SaleItem::getUpdatedAt, SaleItem::getId, r -> { if (r.getArchivedAt() != null) archiveDao.removeSaleItem(r.getId()); else syncDao.upsertSaleItem(r); });
         pullTable(shop, "sale_returns",
-                since -> supabaseService.pullSaleReturns(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                SaleReturn::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeReturn(r.getId()); else syncDao.upsertSaleReturn(r); });
+                (since, after) -> supabaseService.pullSaleReturns(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                SaleReturn::getUpdatedAt, SaleReturn::getId, r -> { if (r.getArchivedAt() != null) archiveDao.removeReturn(r.getId()); else syncDao.upsertSaleReturn(r); });
         pullTable(shop, "quotes",
-                since -> supabaseService.pullQuotes(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                Quote::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeQuote(r.getId()); else syncDao.upsertQuote(r); });
+                (since, after) -> supabaseService.pullQuotes(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                Quote::getUpdatedAt, Quote::getId, r -> { if (r.getArchivedAt() != null) archiveDao.removeQuote(r.getId()); else syncDao.upsertQuote(r); });
         pullTable(shop, "quote_items",
-                since -> supabaseService.pullQuoteItems(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                QuoteItem::getUpdatedAt, r -> { if (r.getArchivedAt() != null) archiveDao.removeQuoteItem(r.getId()); else syncDao.upsertQuoteItem(r); });
+                (since, after) -> supabaseService.pullQuoteItems(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                QuoteItem::getUpdatedAt, QuoteItem::getId, r -> { if (r.getArchivedAt() != null) archiveDao.removeQuoteItem(r.getId()); else syncDao.upsertQuoteItem(r); });
         pullCosts(shop, shopFilter);
         pullChat(shop, shopFilter);
         pullTable(shop, "inventory_sessions",
-                since -> supabaseService.pullInventorySessions(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                InventorySessionRow::getUpdatedAt, r -> {
+                (since, after) -> supabaseService.pullInventorySessions(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                InventorySessionRow::getUpdatedAt, InventorySessionRow::getId, r -> {
                     if (r.getId() == null || r.getStatus() == null || r.getCreatedBy() == null) return;
                     inventoryDao.applyRemoteSession(new InventorySessionEntity(r.getId(), r.getShopId(), r.getStatus(),
                             r.getCreatedBy(), r.getCreatedAt() != null ? r.getCreatedAt() : "", r.getClosedAt(), r.getUpdatedAt(), "synced"));
                 });
         pullTable(shop, "inventory_counts",
-                since -> supabaseService.pullInventoryCounts(shopFilter, since, PULL_ORDER, PULL_PAGE_SIZE),
-                InventoryCountRow::getUpdatedAt, r -> {
+                (since, after) -> supabaseService.pullInventoryCounts(shopFilter, since, after, PULL_ORDER, PULL_PAGE_SIZE),
+                InventoryCountRow::getUpdatedAt, InventoryCountRow::getId, r -> {
                     if (r.getId() == null || r.getSessionId() == null || r.getProductId() == null
                             || r.getCounted() == null || r.getExpected() == null || r.getCountedBy() == null) return;
                     inventoryDao.applyRemoteCount(new InventoryCountEntity(r.getId(), r.getShopId(), r.getSessionId(), r.getProductId(),
@@ -697,8 +699,8 @@ public class SynchronizationManager {
                 });
         // audit_log n'a pas de updated_at (lignes jamais modifiées) : curseur sur created_at
         pullTable(shop, "audit_log",
-                since -> supabaseService.pullProductAuditLog(shopFilter, since, "created_at.asc,id.asc", PULL_PAGE_SIZE),
-                AuditLogEntry::getCreatedAt, e -> syncDao.upsertHistory(e.toProductHistory()));
+                (since, after) -> supabaseService.pullProductAuditLog(shopFilter, since, after, "created_at.asc,id.asc", PULL_PAGE_SIZE),
+                AuditLogEntry::getCreatedAt, AuditLogEntry::getId, e -> syncDao.upsertHistory(e.toProductHistory()));
     }
 
     /**
@@ -713,14 +715,14 @@ public class SynchronizationManager {
             return;
         }
         pullTable(shop, "product_costs",
-                since -> supabaseService.pullProductCosts(shopFilter, since, "updated_at.asc,product_id.asc", PULL_PAGE_SIZE),
-                ProductCostRow::getUpdatedAt, r -> {
+                (since, after) -> supabaseService.pullProductCosts(shopFilter, since, after, "updated_at.asc,product_id.asc", PULL_PAGE_SIZE),
+                ProductCostRow::getUpdatedAt, ProductCostRow::getProductId, r -> {
                     if (r.getProductId() == null || r.getCostPrice() == null) return;
                     costDao.applyRemote(new ProductCostEntity(r.getProductId(), r.getShopId(), r.getCostPrice(), r.getUpdatedAt(), "synced"));
                 });
         pullTable(shop, "sale_item_costs",
-                since -> supabaseService.pullSaleItemCosts(shopFilter, since, "updated_at.asc,sale_item_id.asc", PULL_PAGE_SIZE),
-                SaleItemCostRow::getUpdatedAt, r -> {
+                (since, after) -> supabaseService.pullSaleItemCosts(shopFilter, since, after, "updated_at.asc,sale_item_id.asc", PULL_PAGE_SIZE),
+                SaleItemCostRow::getUpdatedAt, SaleItemCostRow::getSaleItemId, r -> {
                     if (r.getSaleItemId() == null || r.getCostPrice() == null) return;
                     costDao.upsertSaleItemCost(new SaleItemCostEntity(r.getSaleItemId(), r.getShopId(), r.getCostPrice(), r.getUpdatedAt()));
                 });
@@ -770,38 +772,20 @@ public class SynchronizationManager {
     }
 
     /**
-     * Pull paginé d'une table. Le curseur est enregistré après chaque page appliquée :
-     * une synchro interrompue reprend là où elle s'était arrêtée. Le filtre est "gte"
-     * (pas "gt") pour ne rien perdre entre deux pages au même horodatage ; les lignes
-     * déjà reçues sont simplement réécrites.
+     * Pull paginé d'une table ({@link PullPager}). Le curseur est enregistré après chaque
+     * page appliquée : une synchro interrompue reprend là où elle s'était arrêtée.
      */
     private <T> void pullTable(String shop, String table, PageFetcher<T> fetcher,
                                java.util.function.Function<T, String> timestampOf,
+                               java.util.function.Function<T, String> idOf,
                                java.util.function.Consumer<T> apply) {
-        String cursor = getPullCursor(shop, table);
         try {
-            while (true) {
-                Response<List<T>> res = fetcher.fetch("gte." + cursor).execute();
-                if (!res.isSuccessful() || res.body() == null) {
-                    logFailure("pull " + table, res);
-                    return;
-                }
-                List<T> rows = res.body();
-                String max = cursor;
-                for (T row : rows) {
-                    apply.accept(row);
-                    String ts = timestampOf.apply(row);
-                    if (ts != null && compareTimestamps(ts, max) > 0) max = ts;
-                }
-                setPullCursor(shop, table, max);
-                if (rows.size() < PULL_PAGE_SIZE) return;
-                if (compareTimestamps(max, cursor) == 0) {
-                    // Page pleine au même horodatage : on ne peut pas avancer sans boucler
-                    Log.w(TAG, "Pull " + table + " : page pleine au même horodatage " + max);
-                    return;
-                }
-                cursor = max;
-            }
+            PullPager.pull(getPullCursor(shop, table), PULL_PAGE_SIZE, (since, after) -> {
+                Response<List<T>> res = fetcher.fetch(since, after).execute();
+                if (res.isSuccessful() && res.body() != null) return res.body();
+                logFailure("pull " + table, res);
+                return null;
+            }, timestampOf, idOf, apply, cursor -> setPullCursor(shop, table, cursor));
         } catch (Exception e) {
             Log.e(TAG, "Erreur pull " + table + " : " + e.getMessage(), e);
         }
