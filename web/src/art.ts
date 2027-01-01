@@ -1,4 +1,6 @@
 import { normalize } from './format'
+import { foodArt, goods, wearArt } from './goods'
+import type { Trade } from './trades'
 
 // Dessins des articles, faute de photos : grille de 200 × 200, lumière en haut à gauche.
 // Les fonctions renvoient du SVG construit ici, jamais à partir d'un texte saisi : le seul
@@ -41,6 +43,7 @@ const draw = {
  spot:()=>P('M58 116 34 184h132l-24-68z','url(#bm)')+C(100,92,60,'#cfd1d4')+C(98,88,58,'url(#wh)')+C(98,90,42,'#b9bcc1')+C(98,92,38,'#ffe9ae')+C(98,92,24,'#fff7dc')+[0,60,120,180,240,300].map(a=>C(98+31*Math.cos(a*Math.PI/180),92+31*Math.sin(a*Math.PI/180),4,'#ffd05a')).join(''),
  // Article non reconnu : un simple carton, valable pour tout commerce
  box:()=>shade(66,170)+P('M36 76l66-30 62 28v72l-62 28-66-30z','#d9ab72')+P('M36 76l66 28v70l-66-30z','#e9c493')+P('M102 104l62-30v72l-62 28z','#c4935a')+P('M36 76l66-30 62 28-62 30z','#f3d6ad')+P('M66 62l65 29v22l-12 6V97L55 68z','#fff3df'),
+  ...goods,
 }
 
 export type Kind = keyof typeof draw
@@ -61,10 +64,19 @@ const WIRES: [RegExp, readonly [string, string]][] = [
 const BLACK = ['#33363c', '#767b84'] as const
 
 /** Dessin d'après le nom de l'article, puis sa catégorie. L'ordre compte : du plus précis au plus large. */
-export function artFor(name: string, category: string): Art {
+export function artFor(name: string, category: string, trade: Trade = 'electrical'): Art {
+  if (trade !== 'electrical') return goodsArt(normalize(name), trade) ?? goodsArt(normalize(category), trade) ?? make('box')
   // « Appareillage » sert de fourre-tout (cheville, scotch…) : trop vague pour choisir un dessin
   const shelf = normalize(category).replace(/appareillage/, '')
   return match(normalize(name)) ?? match(shelf) ?? make('box')
+}
+
+/** Hors électricité, « boîte » ou « plaque » n'ont pas le même sens. Boutique générale : les deux listes. */
+function goodsArt(t: string, trade: Trade): Art | null {
+  const found = (trade !== 'clothing' && foodArt(t)) || (trade !== 'food' && wearArt(t)) || null
+  if (!found) return null
+  const [kind, ...args] = found
+  return { kind, svg: (goods[kind] as (...a: unknown[]) => string)(...args) }
 }
 
 function match(t: string): Art | null {

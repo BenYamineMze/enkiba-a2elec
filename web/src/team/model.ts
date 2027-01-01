@@ -1,3 +1,4 @@
+import type { Trade } from '../trades'
 /** Lignes du serveur gardées sur le téléphone (colonnes utiles seulement). */
 interface Row { id: string; updated_at: string; deleted_at?: string | null; archived_at?: string | null }
 
@@ -99,7 +100,9 @@ export interface Tables {
 }
 export type TableName = keyof Tables
 
-export interface ShopInfo { id: string; name: string; address: string | null; phone: string | null; email: string | null }
+export interface ShopInfo { id: string; name: string; address: string | null; phone: string | null; email: string | null; trade?: Trade }
+/** Colonnes de ShopInfo. */
+export const SHOP_INFO = 'id,name,address,phone,email,trade'
 export interface Person { username: string; lastname: string }
 export type People = Record<string, Person>
 export type Role = 'admin' | 'seller'

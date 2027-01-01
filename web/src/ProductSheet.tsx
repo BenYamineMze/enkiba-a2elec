@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 import { Pick } from './Pick'
 import { Picture } from './Picture'
 import { proposed, type Need } from './needs'
+import { readTrade } from './trades'
 
 interface Props {
   product: Product
@@ -22,12 +23,13 @@ interface Props {
 
 /** Fiche d'un article, avec ceux qui le complètent. */
 export function ProductSheet({ product, products, shop, list, change, onOpen, onList, onDone }: Props) {
+  const trade = readTrade(shop.trade)
   const [added, setAdded] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
   // On arrive d'un article proposé en bas : la nouvelle fiche se lit depuis le haut
   useEffect(() => { sheet.current?.closest('dialog')?.scrollTo({ top: 0, behavior: 'instant' }) }, [])
-  const needs = useMemo(() => goesWith(product, products), [product, products])
-  const art = artFor(product.name, product.category)
+  const needs = useMemo(() => (trade === 'electrical' ? goesWith(product, products) : []), [trade, product, products])
+  const art = artFor(product.name, product.category, trade)
   const tint = tintFor(art)
   const add = () => {
     if (added) return onList()

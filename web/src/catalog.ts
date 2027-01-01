@@ -1,6 +1,7 @@
 import type { Product } from './api'
 import { artFor, type Art, type Kind } from './art'
 import { formatPrice, normalize } from './format'
+import type { Trade } from './trades'
 
 /** Tuiles de l'application (Color.kt) : fond et texte. */
 const TINTS = [
@@ -24,6 +25,8 @@ const KIND_TINT: Record<Kind, number> = {
   switch: 3, socket: 3,
   pot: 4, jbox: 4, wago: 4,
   duct: 5, trunk: 5, tube: 5, box: 5,
+  sack: 4, can: 4, soap: 2, jug: 2, pasta: 2, fish: 1, bottles: 1, carton: 5,
+  dress: 4, skirt: 2, salouva: 0, boubou: 3, shirt: 1, tee: 4, pants: 1,
 }
 export const tintFor = (art: Art): Tint => TINTS[KIND_TINT[art.kind]]!
 
@@ -39,7 +42,7 @@ export const NO_CATEGORY = 'Autres articles'
 export const categoryOf = (p: Product) => p.category.trim() || NO_CATEGORY
 
 /** Rayons, du plus fourni au moins fourni, chacun avec sa couleur. */
-export function categories(products: Product[]): Category[] {
+export function categories(products: Product[], trade: Trade = 'electrical'): Category[] {
   const groups = new Map<string, Product[]>()
   for (const p of products) {
     const name = categoryOf(p)
@@ -52,17 +55,17 @@ export function categories(products: Product[]): Category[] {
       count: list.length,
       from: Math.min(...list.map((p) => p.price)),
       tint: TINTS[i % TINTS.length]!,
-      art: categoryArt(name, list),
+      art: categoryArt(name, list, trade),
     }))
 }
 
 /** Dessin d'un rayon : son nom s'il est parlant, sinon le dessin le plus fréquent de ses articles. */
-function categoryArt(name: string, list: Product[]): Art {
-  const byName = artFor(name, '')
+function categoryArt(name: string, list: Product[], trade: Trade): Art {
+  const byName = artFor(name, '', trade)
   if (byName.kind !== 'box') return byName
   const seen = new Map<string, { art: Art; n: number }>()
   for (const p of list) {
-    const art = artFor(p.name, '')
+    const art = artFor(p.name, '', trade)
     if (art.kind === 'box') continue
     const entry = seen.get(art.kind) ?? { art, n: 0 }
     entry.n++

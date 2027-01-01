@@ -1,9 +1,10 @@
 import type { Place } from '../format'
+import type { Trade } from '../trades'
 import { patchRow, only } from './account'
 import type { Announcement } from './announcements'
 import type { Socials } from './socials'
 import { download, HttpError, NetworkError, request, select, upload } from './http'
-import type { Product, Role, ShopInfo } from './model'
+import { SHOP_INFO, type Product, type Role, type ShopInfo } from './model'
 import { memberProblem, shopProblem, UserError, type MemberForm, type ShopForm } from './rules'
 
 // Réglages de la boutique, équipe et boutiques de la plateforme. Le serveur vérifie lui-même les droits.
@@ -15,9 +16,10 @@ const check = (problem: string | null) => { if (problem) throw new UserError(pro
 const shopFields = (f: ShopForm) => ({ name: f.name.trim(), address: f.address.trim(), phone: f.phone.trim(), email: f.email.trim() })
 export const shopForm = (s: Omit<ShopInfo, 'id'>): ShopForm => ({ name: s.name, address: s.address ?? '', phone: s.phone ?? '', email: s.email ?? '' })
 
-export async function saveShop(shopId: string, form: ShopForm): Promise<ShopInfo> {
+/** `trade` : réservé au super-admin. */
+export async function saveShop(shopId: string, form: ShopForm, trade?: Trade): Promise<ShopInfo> {
   check(shopProblem(form))
-  return patchRow<ShopInfo>('shops', { id: `eq.${shopId}`, select: 'id,name,address,phone,email' }, shopFields(form))
+  return patchRow<ShopInfo>('shops', { id: `eq.${shopId}`, select: SHOP_INFO }, { ...shopFields(form), ...(trade && { trade }) })
 }
 
 // --- Site vitrine
@@ -155,13 +157,13 @@ export const suspendShop = (shopId: string, suspended: boolean) =>
   patchRow<ShopInfo>('shops', { id: `eq.${shopId}`, select: 'id' }, { suspended_at: suspended ? new Date().toISOString() : null })
 export const joinShop = (shopId: string) => rpc('join_shop_as_admin', { p_shop: shopId })
 
-export async function createShop(shop: ShopForm, admin: MemberForm) {
+export async function createShop(shop: ShopForm, trade: Trade, admin: MemberForm) {
   check(shopProblem(shop))
   const problem = memberProblem(admin, true)
   check(problem && `Administrateur : ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`)
   const { username, lastname, telephone } = person(admin)
   await post('functions/v1/create-shop', {
-    ...shopFields(shop), admin_email: admin.email.trim(), admin_password: admin.password,
+    ...shopFields(shop), trade, admin_email: admin.email.trim(), admin_password: admin.password,
     admin_username: username, admin_lastname: lastname, admin_telephone: telephone,
   })
 }

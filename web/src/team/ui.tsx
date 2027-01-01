@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTM
 import { artFor } from '../art'
 import { tintFor } from '../catalog'
 import { Picture } from '../Picture'
+import { readTrade } from '../trades'
 import { Icon } from './icons'
 import { messageOf } from './rules'
+import { getSession } from './session'
 
 /** Panneau qui monte du bas. `children` reçoit de quoi le fermer. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => ReactNode }) {
@@ -66,7 +68,7 @@ export const Stepper = ({ name, value, max, min = 1, onChange }: { name: string;
 
 /** Photo de l'article, ou son dessin, comme sur le site vitrine. */
 export function ProductArt({ product: { name, category, image } }: { product: { name: string; category: string; image?: string | null } }) {
-  const art = artFor(name, category)
+  const art = artFor(name, category, readTrade(getSession()?.shop?.trade))
   return <span className="art" style={{ background: tintFor(art).bg }}><Picture image={image} art={art} /></span>
 }
 
