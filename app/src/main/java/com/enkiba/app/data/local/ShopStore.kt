@@ -6,11 +6,12 @@ import com.enkiba.app.models.Shop
 import com.enkiba.app.utils.SessionManager
 
 /** Nom et coordonnées d'une boutique, imprimés sur les factures et les devis. */
-data class ShopDetails(
+data class ShopDetails @JvmOverloads constructor(
     val name: String,
     val address: String = "",
     val phone: String = "",
     val email: String = "",
+    val trade: Trade = Trade.ELECTRICAL,
 ) {
     /** Pied de page des PDF : seules les informations renseignées. */
     val footerLine: String
@@ -42,6 +43,7 @@ object ShopStore {
             putString("$id.address", shop.address.orEmpty())
             putString("$id.phone", shop.phone.orEmpty())
             putString("$id.email", shop.email.orEmpty())
+            putString("$id.trade", shop.trade)
         }
     }
 
@@ -55,6 +57,7 @@ object ShopStore {
             address = p.getString("$shopId.address", "").orEmpty(),
             phone = p.getString("$shopId.phone", "").orEmpty(),
             email = p.getString("$shopId.email", "").orEmpty(),
+            trade = Trade.of(p.getString("$shopId.trade", null)),
         )
     }
 

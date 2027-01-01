@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.PrimaryButton
@@ -60,6 +61,7 @@ fun CreateShopScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next))
                         EnkibaTextField(s.email, { v -> onShop { it.copy(email = v.trim()) } }, "E-mail de la boutique", enabled = enabled,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+                        TradeField(s.trade ?: Trade.GENERAL, enabled) { t -> onShop { it.copy(trade = t) } }
                     }
                 }
                 EnkibaCard(Modifier.fillMaxWidth()) {

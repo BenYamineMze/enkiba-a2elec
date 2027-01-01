@@ -5,6 +5,7 @@ import android.util.Log
 import com.enkiba.app.api.RetrofitClient
 import com.enkiba.app.data.local.ShopDetails
 import com.enkiba.app.data.local.ShopStore
+import com.enkiba.app.models.Shop
 import com.enkiba.app.ui.shop.ShopForm
 import com.enkiba.app.utils.NetworkUtils
 import com.enkiba.app.utils.SessionManager
@@ -35,7 +36,7 @@ class ShopRepository(context: Context) {
         val shopId = session.shopId ?: return@withContext null
         if (!NetworkUtils.isOnline(appContext)) return@withContext null
         try {
-            val shop = api.getShop("eq.$shopId", SELECT).awaitResponse().body()?.firstOrNull() ?: return@withContext null
+            val shop = api.getShop("eq.$shopId", Shop.FIELDS).awaitResponse().body()?.firstOrNull() ?: return@withContext null
             ShopStore.save(appContext, shop)
             ShopStore.get(appContext, shopId)
         } catch (e: IOException) {
@@ -65,6 +66,5 @@ class ShopRepository(context: Context) {
 
     private companion object {
         const val TAG = "ShopRepository"
-        const val SELECT = "id,name,address,phone,email,updated_at"
     }
 }

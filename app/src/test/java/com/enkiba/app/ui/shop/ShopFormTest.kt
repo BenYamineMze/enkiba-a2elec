@@ -1,6 +1,7 @@
 package com.enkiba.app.ui.shop
 
 import com.enkiba.app.data.local.ShopDetails
+import com.enkiba.app.data.local.Trade
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +24,13 @@ class ShopFormTest {
     fun valeursEnvoyeesSansEspaces() {
         val fields = ShopForm(" A2elec ", " Moroni ", " 269 410 06 07 ", " contact@a2elec.km ").toFields()
         assertEquals(mapOf("name" to "A2elec", "address" to "Moroni", "phone" to "269 410 06 07", "email" to "contact@a2elec.km"), fields)
+    }
+
+    /** « Ma boutique » n'envoie jamais le métier : le serveur le réserve au super-admin. */
+    @Test
+    fun metierEnvoyeSeulementSIlEstChoisi() {
+        assertFalse(ShopForm("Lamsi").toFields().containsKey("trade"))
+        assertEquals("clothing", ShopForm("Lamsi", trade = Trade.CLOTHING).toFields()["trade"])
     }
 
     @Test

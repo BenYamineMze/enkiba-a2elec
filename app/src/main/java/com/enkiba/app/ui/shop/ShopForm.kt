@@ -1,5 +1,7 @@
 package com.enkiba.app.ui.shop
 
+import com.enkiba.app.data.local.Trade
+
 // Règles de saisie de « Ma boutique » (sans Android : testées en JVM)
 
 data class ShopForm(
@@ -7,6 +9,8 @@ data class ShopForm(
     val address: String = "",
     val phone: String = "",
     val email: String = "",
+    /** Réservé au super-admin ; null (« Ma boutique ») : pas envoyé. */
+    val trade: Trade? = null,
 ) {
     /** Premier problème, ou null si la fiche peut être enregistrée. */
     fun validate(): String? = when {
@@ -16,12 +20,13 @@ data class ShopForm(
     }
 
     /** Valeurs envoyées au serveur, sans espaces superflus. */
-    fun toFields(): Map<String, Any> = mapOf(
+    fun toFields(): Map<String, Any> = listOfNotNull(
         "name" to name.trim(),
         "address" to address.trim(),
         "phone" to phone.trim(),
         "email" to email.trim(),
-    )
+        trade?.let { "trade" to it.code },
+    ).toMap()
 
     companion object {
         const val MAX_NAME = 60

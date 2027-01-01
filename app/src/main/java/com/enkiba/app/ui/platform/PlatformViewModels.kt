@@ -3,6 +3,7 @@ package com.enkiba.app.ui.platform
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.data.repository.PlatformRepository
 import com.enkiba.app.data.repository.ShopSwitchRepository
 import com.enkiba.app.data.repository.TeamResult
@@ -88,7 +89,7 @@ class ShopAdminViewModel(application: Application) : AndroidViewModel(applicatio
                     _state.update { s ->
                         s.copy(
                             loading = false, shop = shop, notFound = shop == null,
-                            form = if (s.edited || shop == null) s.form else ShopForm(shop.name.orEmpty(), shop.address.orEmpty(), shop.phone.orEmpty(), shop.email.orEmpty()),
+                            form = if (s.edited || shop == null) s.form else ShopForm(shop.name.orEmpty(), shop.address.orEmpty(), shop.phone.orEmpty(), shop.email.orEmpty(), Trade.of(shop.trade)),
                         )
                     }
                     if (shop != null) (repository.members(id) as? TeamResult.Ok)?.let { m ->
@@ -174,7 +175,7 @@ class ShopAdminViewModel(application: Application) : AndroidViewModel(applicatio
 // --- Création d'une boutique --------------------------------------------------------
 
 data class CreateShopUiState(
-    val shop: ShopForm = ShopForm(),
+    val shop: ShopForm = ShopForm(trade = Trade.GENERAL),
     val admin: UserForm = UserForm(isNew = true),
     val saving: Boolean = false,
     val error: String? = null,

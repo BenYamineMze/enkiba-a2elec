@@ -63,7 +63,7 @@ class AuthRepository(context: Context) {
             var membership: Membership? = null
             var shop: Shop? = null
             for (m in memberships.sortedByDescending { it.shopId == localShop }) {
-                val res = api.getShop("eq.${m.shopId}", "id,name,address,phone,email,updated_at").awaitResponse()
+                val res = api.getShop("eq.${m.shopId}", Shop.FIELDS).awaitResponse()
                 val found = res.body()?.firstOrNull()
                 if (res.isSuccessful && found != null) { membership = m; shop = found; break }
             }

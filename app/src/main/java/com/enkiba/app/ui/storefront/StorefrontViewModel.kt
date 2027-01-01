@@ -3,6 +3,8 @@ package com.enkiba.app.ui.storefront
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.enkiba.app.data.local.ShopStore
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.data.repository.StorefrontRepository
 import com.enkiba.app.data.repository.StorefrontResult
 import com.enkiba.app.models.StorefrontRow
@@ -20,6 +22,8 @@ data class StorefrontUiState(
     val loadError: String? = null,
     val form: StorefrontForm = StorefrontForm(),
     val slug: String = "",
+    /** Pour donner des exemples de saisie parlants. */
+    val trade: Trade = Trade.ELECTRICAL,
     val phone: String? = null,
     val saving: Boolean = false,
     val error: String? = null,
@@ -35,7 +39,7 @@ data class StorefrontUiState(
 class StorefrontViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = StorefrontRepository(application)
-    private val _state = MutableStateFlow(StorefrontUiState())
+    private val _state = MutableStateFlow(StorefrontUiState(trade = ShopStore.current(application).trade))
     val state: StateFlow<StorefrontUiState> = _state.asStateFlow()
 
     init { load() }

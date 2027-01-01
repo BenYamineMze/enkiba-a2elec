@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.models.Announcement
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
@@ -62,13 +63,13 @@ private fun dayLabel(iso: String): String = dayMillis(iso)?.let { utcDay("d MMMM
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NewsSection(news: List<Announcement>, enabled: Boolean, onChange: (List<Announcement>) -> Unit) {
+internal fun NewsSection(news: List<Announcement>, trade: Trade, enabled: Boolean, onChange: (List<Announcement>) -> Unit) {
     val colors = EnkibaTheme.colors
     val today = localDateString()
     var dated by rememberSaveable { mutableStateOf<Int?>(null) }
     fun change(i: Int, a: Announcement) = onChange(news.mapIndexed { n, old -> if (n == i) a else old })
 
-    Section("Annonces", "Affichées une par une en haut du site, pour tous les visiteurs. Par exemple « Arrivage de câbles 2,5 mm² ».") {
+    Section("Annonces", "Affichées une par une en haut du site, pour tous les visiteurs. Par exemple « ${trade.newsExample} ».") {
         news.forEachIndexed { i, a ->
             Column {
                 EnkibaTextField(
