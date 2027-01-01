@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Product, Shop, Storefront } from './api'
 import { artFor } from './art'
 import {
@@ -16,13 +16,22 @@ import { House } from './House'
 import { Icon } from './Icon'
 import { Mascot } from './Mascot'
 import { noteFor } from './note'
+import { NoteCard } from './NoteCard'
+import { Outfit } from './Outfit'
 import { aislePhotos } from './photos'
 import { Social } from './Social'
+import { readTrade, type Trade } from './trades'
 
 const PAGE = 24
 
-const tintOf = (p: Product) => tintFor(artFor(p.name, p.category))
-const drawingOf = (p: Product) => <Picture image={p.image} art={artFor(p.name, p.category)} />
+const TradeContext = createContext<Trade>('electrical')
+
+/** Photo ou dessin d'un article, sur sa couleur ; un bouton quand il s'ouvre. */
+function Shot({ product: p, label, onOpen }: { product: Product; label?: string; onOpen?: () => void }) {
+  const art = artFor(p.name, p.category, useContext(TradeContext))
+  const look = { className: 'pic', style: { background: tintFor(art).bg }, children: <Picture image={p.image} art={art} /> }
+  return onOpen ? <button type="button" aria-label={label} onClick={onOpen} {...look} /> : <span {...look} />
+}
 
 /** Liste gardée dans le navigateur, une par boutique. Le site marche aussi sans stockage. */
 function useList(slug: string): [List, (id: string, delta: number) => void] {
@@ -43,6 +52,7 @@ function useList(slug: string): [List, (id: string, delta: number) => void] {
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView()
 
 export function ShopPage({ shop, products }: Storefront) {
+  const trade = readTrade(shop.trade)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState<Sort>('')
@@ -52,7 +62,7 @@ export function ShopPage({ shop, products }: Storefront) {
   const [listOpen, setListOpen] = useState(false)
   const [list, change] = useList(shop.slug)
 
-  const cats = useMemo(() => categories(products), [products])
+  const cats = useMemo(() => categories(products, trade), [products, trade])
   const found = useMemo(() => search(products, query, category, sort), [products, query, category, sort])
   const groups = useMemo(() => families(products), [products])
   const cards = useMemo(() => entries(found, groups, sort), [found, groups, sort])
@@ -61,14 +71,20 @@ export function ShopPage({ shop, products }: Storefront) {
   const count = lines.reduce((n, l) => n + l.quantity, 0)
 
   useEffect(() => { document.title = shop.name }, [shop.name])
+  // Sur la racine : le fond de la page et les fenêtres prennent aussi les couleurs du métier
+  useLayoutEffect(() => { document.documentElement.dataset.trade = trade }, [trade])
 
   const pick = (name: string) => { setCategory(name); setQuery(''); setShown(PAGE) }
   const badge = count > 0 && <span className="count">{count}</span>
   const heading = query.trim() ? `${found.length} résultat${found.length > 1 ? 's' : ''} pour « ${query.trim()} »` : category || 'Au magasin'
 
+  const addAll = (ids: string[]) => ids.forEach((id) => change(id, 1))
+  const openList = () => setListOpen(true)
+
   return (
-    <>
+    <TradeContext value={trade}>
       <Hero
+        trade={trade}
         title={shop.title || `Bienvenue chez ${shop.name}`}
         news={shop.announcements ?? []}
         query={query}
@@ -85,7 +101,8 @@ export function ShopPage({ shop, products }: Storefront) {
       <main>
         {cats.length > 1 && <Aisles cats={cats} onPick={(name) => { pick(name); scrollTo('articles') }} />}
 
-        <House house={shop.house} products={products} onAdd={(ids) => ids.forEach((id) => change(id, 1))} onList={() => setListOpen(true)} />
+        {trade === 'electrical' && <House house={shop.house} products={products} onAdd={addAll} onList={openList} />}
+        {trade === 'clothing' && <Outfit products={products} onAdd={addAll} onList={openList} />}
 
         <section id="articles" className="wrap">
           <div className="head"><h2 aria-live="polite">{heading}</h2></div>
@@ -106,7 +123,7 @@ export function ShopPage({ shop, products }: Storefront) {
               <article key={p.id} className={p.available === false ? 'card out' : 'card'}>
                 {p.available === false && <span className="tag">En rupture</span>}
                 <div className="shot">
-                  <button type="button" className="pic" style={{ background: tintOf(p).bg }} aria-label={`${p.name}, voir la fiche`} onClick={() => setOpened(p)}>{drawingOf(p)}</button>
+                  <Shot product={p} label={`${p.name}, voir la fiche`} onOpen={() => setOpened(p)} />
                   <Pick name={p.name} quantity={list[p.id] ?? 0} onChange={(delta) => change(p.id, delta)} />
                 </div>
                 <div className="txt">
@@ -128,7 +145,7 @@ export function ShopPage({ shop, products }: Storefront) {
               <button className="btn" type="button" onClick={() => setListOpen(true)}><Icon name="bag" />Voir ma liste</button>
             </div>
             <div className="r">
-              <Mascot note={note} />
+              {trade === 'electrical' ? <Mascot note={note} /> : <NoteCard note={note} />}
             </div>
           </div>
         </section>
@@ -162,7 +179,7 @@ export function ShopPage({ shop, products }: Storefront) {
           {(close) => <ListSheet shop={shop} lines={lines} change={change} onBrowse={() => { close(); scrollTo('articles') }} />}
         </Modal>
       )}
-    </>
+    </TradeContext>
   )
 }
 
@@ -172,7 +189,7 @@ function FamilyCard({ family, onOpen }: { family: Family; onOpen: () => void }) 
   return (
     <article className={out ? 'card pile out' : 'card pile'}>
       <span className="tag many">{family.models.length} modèles</span>
-      <button type="button" className="pic" style={{ background: tintOf(family.cover).bg }} aria-label={`${family.name}, voir les ${family.models.length} modèles`} onClick={onOpen}>{drawingOf(family.cover)}</button>
+      <Shot product={family.cover} label={`${family.name}, voir les ${family.models.length} modèles`} onOpen={onOpen} />
       <div className="txt">
         <h3>{family.name}</h3>
         <strong><small className="from">dès</small>{formatPrice(family.from)}<small>KMF</small></strong>
@@ -200,7 +217,7 @@ function Models({ family, list, change, onOpen }: ModelsProps) {
       {family.models.filter((m) => !size || m.size === size).map(({ product: p, label, rest }) => (
         <li key={p.id} className={p.available === false ? 'out' : undefined}>
           <div className="shot">
-            <button type="button" className="pic" style={{ background: tintOf(p).bg }} aria-label={`${p.name}, voir la fiche`} onClick={() => onOpen(p)}>{drawingOf(p)}</button>
+            <Shot product={p} label={`${p.name}, voir la fiche`} onOpen={() => onOpen(p)} />
             <Pick name={p.name} quantity={list[p.id] ?? 0} onChange={(delta) => change(p.id, delta)} />
           </div>
           <b>{size ? rest : label}</b>
@@ -216,7 +233,8 @@ const SPAN = { big: 'tile big', 1: 'tile', 2: 'tile w2', 4: 'tile w4' } as const
 
 function Aisles({ cats, onPick }: { cats: Category[]; onPick: (name: string) => void }) {
   const spans = mosaic(cats.length)
-  const photos = aislePhotos(cats.map((c) => c.name))
+  // Photos d'électricité : ailleurs, le dessin du rayon
+  const photos = useContext(TradeContext) === 'electrical' ? aislePhotos(cats.map((c) => c.name)) : []
   return (
     <section id="rayons" className="wrap">
       <div className="head"><h2>Choisissez votre rayon</h2></div>
@@ -249,7 +267,7 @@ function ListSheet({ shop, lines, change, onBrowse }: ListSheetProps) {
           <ul>
             {lines.map(({ product: p, quantity }) => (
               <li key={p.id}>
-                <span className="pic" style={{ background: tintOf(p).bg }}>{drawingOf(p)}</span>
+                <Shot product={p} />
                 <div><b>{p.name}</b><small>{formatPrice(p.price)}&nbsp;KMF{p.available === false && ' · en rupture'}</small></div>
                 <div className="qty">
                   <button type="button" aria-label={`Retirer un ${p.name}`} onClick={() => change(p.id, -1)}>−</button>
@@ -288,7 +306,7 @@ function Contact({ shop }: { shop: Shop }) {
       </div>
       <Social shop={shop} />
       <div className="word" aria-hidden="true" style={{ fontSize: `clamp(56px, ${Math.min(31, 178 / Math.max(shop.name.length, 1)).toFixed(1)}vw, 480px)` }}>{shop.name}</div>
-      <div className="by"><span><img src="/favicon.svg" width="26" height="26" alt="" />Boutique gérée avec Enkiba</span><Credits /></div>
+      <div className="by"><span><img src="/favicon.svg" width="26" height="26" alt="" />Boutique gérée avec Enkiba</span>{readTrade(shop.trade) === 'electrical' && <Credits />}</div>
     </footer>
   )
 }
@@ -296,10 +314,10 @@ function Contact({ shop }: { shop: Shop }) {
 /** Plan décoratif, pas celui du quartier : la vraie carte s'ouvre au toucher. */
 const Streets = () => (
   <svg viewBox="0 0 220 88" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path fill="#124d34" d="M0 0h220v88H0z" />
-    <path fill="none" stroke="#2a7a57" strokeWidth="6" d="M-6 44C40 32 76 52 118 42S190 28 226 38M66-6C62 28 74 58 62 94M134-6C140 24 130 60 148 94M186-6C194 18 190 36 198 94" />
-    <path fill="none" stroke="#34c98b" strokeWidth="3" strokeLinecap="round" strokeDasharray="1 7" d="M-6 44C40 32 76 52 118 42" />
-    <path fill="#34c98b" fillRule="evenodd" d="M118 42s11-9.500 11-18a11 11 0 0 0-22 0c0 8.500 11 18 11 18zM118 28.500a4.200 4.200 0 1 1 0-8.400 4.200 4.200 0 0 1 0 8.400z" />
+    <path style={{ fill: 'var(--deep2)' }} d="M0 0h220v88H0z" />
+    <path fill="none" style={{ stroke: 'var(--road)' }} strokeWidth="6" d="M-6 44C40 32 76 52 118 42S190 28 226 38M66-6C62 28 74 58 62 94M134-6C140 24 130 60 148 94M186-6C194 18 190 36 198 94" />
+    <path fill="none" style={{ stroke: 'var(--green)' }} strokeWidth="3" strokeLinecap="round" strokeDasharray="1 7" d="M-6 44C40 32 76 52 118 42" />
+    <path style={{ fill: 'var(--green)' }} fillRule="evenodd" d="M118 42s11-9.500 11-18a11 11 0 0 0-22 0c0 8.500 11 18 11 18zM118 28.500a4.200 4.200 0 1 1 0-8.400 4.200 4.200 0 0 1 0 8.400z" />
   </svg>
 )
 

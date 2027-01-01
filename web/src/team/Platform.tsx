@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatPrice, initials } from '../format'
+import { readTrade, TRADE_LIST, TRADES, type Trade } from '../trades'
 import { createShop, joinShop, loadShop, loadShops, saveShop, setRole, shopForm, suspendShop, type Member, type ShopOverview } from './admin'
 import { dayLabel } from './days'
 import { Icon } from './icons'
@@ -21,7 +22,7 @@ export const Shops = () => <>
           <li key={s.shop_id}>
             <a href={`#boutiques/${s.shop_id}`}>
               <span className={`badge ${s.suspended_at ? 'sand' : 'mint'}`}>{initials(s.name)}</span>
-              <span className="label"><b>{s.name}</b><small>{plural(s.sales_month, 'vente')} ce mois · {formatPrice(s.revenue_month)} KMF</small></span>
+              <span className="label"><b>{s.name}</b><small>{TRADES[readTrade(s.trade)].label} · {plural(s.sales_month, 'vente')} ce mois · {formatPrice(s.revenue_month)} KMF</small></span>
               {s.suspended_at && <span className="chip wait">Suspendue</span>}
               <Icon name="chevron" size={20} />
             </a>
@@ -33,16 +34,28 @@ export const Shops = () => <>
   </Remote>
 </>
 
+/** Le métier choisit l'apparence du site vitrine et les dessins des articles. */
+const TradeField = ({ value, onChange }: { value: Trade; onChange: (trade: Trade) => void }) => (
+  <label>Métier de la boutique
+    <select value={value} onChange={(e) => onChange(e.target.value as Trade)}>
+      {TRADE_LIST.map((t) => <option key={t} value={t}>{TRADES[t].label}</option>)}
+    </select>
+    <small>Il choisit l'apparence du site vitrine.</small>
+  </label>
+)
+
 export function NewShop({ onSaved }: { onSaved: (message: string) => void }) {
   const [shop, setShop] = useState(() => shopForm({ name: '', address: '', phone: '', email: '' }))
+  const [trade, setTrade] = useState<Trade>('general')
   const [admin, setAdmin] = useState(EMPTY_MEMBER)
   const task = useTask()
-  const save = () => void task.run(async () => { await createShop(shop, admin); onSaved('Boutique créée'); leaveTo('boutiques') })
+  const save = () => void task.run(async () => { await createShop(shop, trade, admin); onSaved('Boutique créée'); leaveTo('boutiques') })
   return <>
     <Header title="Nouvelle boutique" back="#boutiques" />
     <Form task={task} action="Créer la boutique" onSubmit={save}>
       <h2>Boutique</h2>
       <ShopFields form={shop} onChange={setShop} />
+      <TradeField value={trade} onChange={setTrade} />
       <h2>Administrateur de la boutique</h2>
       <MemberFields form={admin} isNew onChange={setAdmin} />
     </Form>
@@ -60,10 +73,11 @@ function ShopCard({ shop, members, me, isCurrent, reload, onSaved }: {
 }) {
   const id = shop.shop_id
   const [form, setForm] = useState(() => shopForm(shop))
+  const [trade, setTrade] = useState(() => readTrade(shop.trade))
   const [question, ask] = useState<Question | null>(null)
   const task = useTask()
   const save = () => void task.run(async () => {
-    const saved: ShopInfo = await saveShop(id, form)
+    const saved: ShopInfo = await saveShop(id, form, trade)
     if (isCurrent) patchSession({ shop: saved })
     onSaved('Coordonnées enregistrées')
     await reload()
@@ -110,7 +124,10 @@ function ShopCard({ shop, members, me, isCurrent, reload, onSaved }: {
     )}
     <section>
       <h2>Coordonnées</h2>
-      <Form task={task} action="Enregistrer" onSubmit={save}><ShopFields form={form} onChange={setForm} /></Form>
+      <Form task={task} action="Enregistrer" onSubmit={save}>
+        <ShopFields form={form} onChange={setForm} />
+        <TradeField value={trade} onChange={setTrade} />
+      </Form>
     </section>
     {isCurrent
       // La suspendre fermerait aussitôt cette session, sans moyen de la réactiver ici

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { readTrade, TRADES } from '../trades'
 import { loadStorefront, saveShop, saveStorefront, shopForm, type Storefront as Row } from './admin'
 import { cleanNews, isOver, MAX_NEWS, MAX_TEXT, type Announcement } from './announcements'
 import { localDay } from './figures'
@@ -6,7 +7,7 @@ import { Icon } from './icons'
 import { currentPlace, parsePlace, placeText } from './location'
 import type { ShopInfo } from './model'
 import { cleanPhone, phoneAdvice, type ShopForm } from './rules'
-import { patchSession } from './session'
+import { getSession, patchSession } from './session'
 import { NETWORKS, parseSocial, type Socials } from './socials'
 import { Field, Form, Header, Remote, Switch, useTask } from './ui'
 
@@ -35,13 +36,14 @@ export function ShopSettings({ shop, onSaved }: { shop: ShopInfo; onSaved: (mess
           <Icon name="chevron" size={20} />
         </a>
       </li>
-      <li>
+      {/* La maison interactive ne parle que d'électricité */}
+      {readTrade(shop.trade) === 'electrical' && <li>
         <a href="#maison">
           <span className="badge peach"><Icon name="home" size={20} /></span>
           <span className="label">Ma maison<small>Ce que vos clients peuvent installer</small></span>
           <Icon name="chevron" size={20} />
         </a>
-      </li>
+      </li>}
     </ul>
   </>
 }
@@ -51,13 +53,16 @@ export const Storefront = ({ shopId, onSaved }: { shopId: string; onSaved: (mess
   <Remote load={() => loadStorefront(shopId)}>{(row) => <StorefrontForm shopId={shopId} initial={row} onSaved={onSaved} />}</Remote>
 </>
 
+/** Exemples de saisie, selon le métier de la boutique ouverte. */
+const example = () => TRADES[readTrade(getSession()?.shop?.trade)]
+
 function NewsFields({ news, onChange }: { news: Announcement[]; onChange: (news: Announcement[]) => void }) {
   const today = localDay(new Date())
   const change = (i: number, part: Partial<Announcement>) => onChange(news.map((a, n) => (n === i ? { ...a, ...part } : a)))
   return (
     <fieldset className="news">
       <legend>Annonces</legend>
-      <small>Affichées une par une en haut du site, pour tous les visiteurs. Par exemple « Arrivage de câbles 2,5 mm² ».</small>
+      <small>Affichées une par une en haut du site, pour tous les visiteurs. Par exemple « {example().news} ».</small>
       {news.map((a, i) => (
         <div key={i} className="group">
           <Field label={`Annonce ${i + 1}`} maxLength={MAX_TEXT} value={a.text} onChange={(text) => change(i, { text })} />
@@ -136,7 +141,7 @@ function StorefrontForm({ shopId, initial, onSaved }: { shopId: string; initial:
         </div>
       )}
       {advice && <p className="notice" role="status">{advice}</p>}
-      <Field label="Grand titre" maxLength={60} value={form.title} onChange={(title) => setForm({ ...form, title })} hint="Par exemple « Tout pour l'électricité ». Vide : « Bienvenue chez » et le nom de la boutique." />
+      <Field label="Grand titre" maxLength={60} value={form.title} onChange={(title) => setForm({ ...form, title })} hint={`Par exemple « ${example().title} ». Vide : « Bienvenue chez » et le nom de la boutique.`} />
       <NewsFields news={form.news} onChange={(news) => setForm({ ...form, news })} />
       <SocialFields socials={form.socials} onChange={(socials) => setForm({ ...form, socials })} />
       <label>Horaires

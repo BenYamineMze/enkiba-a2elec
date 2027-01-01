@@ -2,6 +2,7 @@ import type { ShopDb } from './db'
 import { TABLES } from './db'
 import { HttpError, request, select } from './http'
 import type { People, Person, Role, ShopInfo, TableName, Tables } from './model'
+import { SHOP_INFO } from './model'
 import { obsolete, type Send } from './outbox'
 
 // Envoi de ce qui a été écrit ici, puis réception des changements du serveur, table par table
@@ -117,7 +118,7 @@ export type SyncResult =
 
 export async function syncShop(db: ShopDb, userId: string, shopId: string): Promise<SyncResult> {
   const [shops, members, people] = await Promise.all([
-    select<ShopInfo>('shops', { id: `eq.${shopId}`, deleted_at: 'is.null', suspended_at: 'is.null', select: 'id,name,address,phone,email' }),
+    select<ShopInfo>('shops', { id: `eq.${shopId}`, deleted_at: 'is.null', suspended_at: 'is.null', select: SHOP_INFO }),
     select<{ role: Role }>('shop_members', { shop_id: `eq.${shopId}`, user_id: `eq.${userId}`, select: 'role' }),
     select<{ id: string; username: string; lastname: string }>('profiles', { select: 'id,username,lastname' }),
   ])

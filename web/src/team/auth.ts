@@ -1,6 +1,6 @@
 import { deleteAccountData } from './db'
 import { authRequest, HttpError, NetworkError, request, select } from './http'
-import type { Membership, Role, ShopInfo } from './model'
+import { SHOP_INFO, type Membership, type Role, type ShopInfo } from './model'
 import { UserError } from './rules'
 import { getSession, patchSession, setSession, type Tokens } from './session'
 
@@ -13,7 +13,7 @@ export async function fetchMemberships(userId: string, tokens?: Tokens): Promise
   const shops = await select<ShopInfo>('shops', {
     id: `in.(${rows.map((r) => r.shop_id).join(',')})`,
     deleted_at: 'is.null', suspended_at: 'is.null',
-    select: 'id,name,address,phone,email', order: 'name.asc',
+    select: SHOP_INFO, order: 'name.asc',
   }, tokens)
   return shops.map((shop) => ({ shop, role: rows.find((r) => r.shop_id === shop.id)!.role }))
 }

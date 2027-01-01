@@ -4,6 +4,8 @@ import type { Place } from './format'
 export interface Shop {
   name: string
   slug: string
+  /** Voir readTrade. */
+  trade?: string
   title: string
   address: string
   phone: string

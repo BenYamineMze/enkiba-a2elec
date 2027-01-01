@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // Création d'une boutique et de son administrateur, réservée au super-administrateur.
-// Corps : { name, address?, phone?, email?, admin_email, admin_password, admin_username?, admin_lastname?, admin_telephone? }
+// Corps : { name, trade?, address?, phone?, email?, admin_email, admin_password, admin_username?, admin_lastname?, admin_telephone? }
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +9,9 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+// Les mêmes que la contrainte shops_trade
+const TRADES = ["general", "electrical", "food", "clothing"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -29,7 +32,9 @@ Deno.serve(async (req) => {
   const name = (body.name ?? "").trim();
   const adminEmail = (body.admin_email ?? "").trim();
   const adminPassword = body.admin_password ?? "";
-  if (!name || name.length > 60 || !adminEmail || adminPassword.length < 8) return json({ error: "invalid_input" }, 400);
+  // Absent (application Android) : boutique générale, à préciser ensuite
+  const trade = body.trade ?? "general";
+  if (!name || name.length > 60 || !adminEmail || adminPassword.length < 8 || !TRADES.includes(trade)) return json({ error: "invalid_input" }, 400);
 
   const admin = createClient(url, service);
 
@@ -41,6 +46,7 @@ Deno.serve(async (req) => {
   // 3. Créer la boutique
   const { data: shop, error: sErr } = await admin.from("shops").insert({
     name,
+    trade,
     address: (body.address ?? "").trim(),
     phone: (body.phone ?? "").trim(),
     email: (body.email ?? "").trim(),
