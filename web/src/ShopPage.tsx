@@ -14,6 +14,8 @@ import { ProductSheet } from './ProductSheet'
 import { Hero } from './Hero'
 import { House } from './House'
 import { Icon } from './Icon'
+import { Mascot } from './Mascot'
+import { noteFor } from './note'
 import { aislePhotos } from './photos'
 import { Social } from './Social'
 
@@ -55,6 +57,7 @@ export function ShopPage({ shop, products }: Storefront) {
   const groups = useMemo(() => families(products), [products])
   const cards = useMemo(() => entries(found, groups, sort), [found, groups, sort])
   const lines = useMemo(() => listLines(list, products), [list, products])
+  const note = useMemo(() => noteFor(lines, products), [lines, products])
   const count = lines.reduce((n, l) => n + l.quantity, 0)
 
   useEffect(() => { document.title = shop.name }, [shop.name])
@@ -125,11 +128,7 @@ export function ShopPage({ shop, products }: Storefront) {
               <button className="btn" type="button" onClick={() => setListOpen(true)}><Icon name="bag" />Voir ma liste</button>
             </div>
             <div className="r">
-              <Reel />
-              <div className="chat">
-                <p>Bonjour, voici ma liste :</p>
-                <ul>{products.filter((p) => p.available !== false).slice(0, 3).map((p, i) => <li key={p.id}>{p.name}<span>×&nbsp;{[1, 4, 2][i]}</span></li>)}</ul>
-              </div>
+              <Mascot note={note} />
             </div>
           </div>
         </section>
@@ -342,17 +341,3 @@ function Modal({ label, className, onClose, children }: { label: string; classNa
     </dialog>
   )
 }
-
-/** Touret de câble du bandeau « Ma liste ». */
-const Reel = () => (
-  <svg viewBox="0 0 520 420" aria-hidden="true">
-    <ellipse cx="290" cy="392" rx="210" ry="18" fill="#bfe5d3" />
-    <circle cx="330" cy="216" r="176" fill="#b98a55" />
-    <circle cx="290" cy="216" r="173" fill="#e9c493" stroke="#cfa06a" strokeWidth="6" />
-    {[0, 60, 120].map((a) => <path key={a} d="M126 216h328" stroke="#d9b07b" strokeWidth="4" transform={`rotate(${a} 290 216)`} />)}
-    <circle cx="290" cy="216" r="104" fill="#0b3b27" />
-    {[96, 84, 72, 60].map((r) => <circle key={r} cx="290" cy="216" r={r} fill="none" stroke="#1f6b4a" strokeWidth="4" />)}
-    <circle cx="290" cy="216" r="46" fill="#dcb37f" />
-    <circle cx="290" cy="216" r="17" fill="#6d4c28" />
-  </svg>
-)
