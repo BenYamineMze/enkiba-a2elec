@@ -125,11 +125,12 @@ select{height:46px;border:0;border-radius:16px;background:#fff;padding:0 40px 0 
 .job{background:var(--mint);border-radius:44px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;overflow:hidden;position:relative}
 .job .l{padding:clamp(34px,6vw,88px) 0 clamp(34px,6vw,88px) clamp(26px,5vw,76px)}
 .job p{max-width:38ch;margin:22px 0 32px;color:#2b5e49;font-size:18px}
-.job .r{position:relative;align-self:stretch;min-height:420px}
-.job .r>svg{position:absolute;right:-4%;bottom:-10%;height:104%}
-.chat{position:absolute;left:4%;top:50%;transform:translateY(-50%) rotate(-3deg);width:min(320px,74%);background:#fff;border-radius:28px 28px 28px 8px;padding:22px;box-shadow:0 30px 60px -22px #0b3b2766;font-size:15px}
-.chat li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--grey);font-weight:600}
-.chat p{font-size:15px;margin:0 0 12px;color:var(--ink)}
+.job .r{align-self:end;display:flex;justify-content:center;padding:22px 2% 0}
+.job .r svg{display:block;width:min(100%,640px);height:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.job text{fill:var(--ink)}.job .m-title{font-size:25px;font-weight:800;letter-spacing:-.02em}.job .m-name{font-size:18px;font-weight:600;transition:fill .3s}.job .m-count{font-size:17px;font-weight:700;fill:var(--mute)}.job .m-ok{font-size:16.5px;font-weight:700;fill:var(--deep)}
+.m-case{fill:#fff;stroke:#b9cdc4;stroke-width:2.5;transition:fill .25s,stroke .25s}.m-tick{fill:none;stroke:var(--deep);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2;stroke-dashoffset:1}
+.done .m-case{fill:var(--green);stroke:var(--green)}.job .done .m-name{fill:#66766f}
+.m-sent{opacity:0;transform:translateY(12px);transition:opacity .35s,transform .45s cubic-bezier(.2,1.6,.4,1)}.sent .m-sent{opacity:1;transform:none}.m-joy{opacity:0}.sent .m-joy{opacity:1}.sent .m-smile{opacity:0}
 
 footer{background:var(--deep);color:#fff;margin:clamp(72px,9vw,136px) 12px 12px;border-radius:44px;overflow:hidden}
 footer .cols{display:grid;grid-template-columns:1.500fr 1fr 1fr;gap:40px;padding:clamp(40px,6vw,84px) clamp(24px,5vw,76px) 20px}
@@ -215,7 +216,7 @@ dialog::backdrop{background:#04170fb3}
  .models .pick{--r:12px;border-radius:20px 0 0;padding:5px 0 0 5px}.models .pill button{width:35px;height:38px}.models .pill span{min-width:16px;font-size:14px}
  .card{border-radius:26px;padding:7px}.card .pic{border-radius:20px}.card .txt{padding:10px 7px 6px}.card h3{font-size:15px}
  .card strong{font-size:17px}.tag{left:14px;top:14px}
- .job{grid-template-columns:minmax(0,1fr);border-radius:32px}.job .l{padding:36px 24px 0}.job .r{min-height:360px}
+ .job{grid-template-columns:minmax(0,1fr);border-radius:32px}.job .l{padding:36px 24px 0}.job .r{padding:14px 8px 0}
  footer{margin:72px 8px 100px;border-radius:32px}footer .cols{grid-template-columns:minmax(0,1fr);gap:26px}.here{display:contents}footer .map{order:1;margin-top:0}
  .sheet{grid-template-columns:minmax(0,1fr)}.sheet .pic svg{width:min(230px,66%)}.sheet .d{padding:14px 14px 12px}.with{border-radius:22px;padding:16px 14px 8px}.with ul{grid-template-columns:minmax(0,1fr)}
  .stock{margin-bottom:22px}
