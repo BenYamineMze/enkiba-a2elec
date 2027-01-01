@@ -95,8 +95,9 @@ public class RetrofitClient {
         httpClient.addInterceptor(chain -> {
             Request original = chain.request();
             Request.Builder requestBuilder = original.newBuilder()
-                    .header("apikey", SUPABASE_KEY)
-                    .header("Content-Type", "application/json");
+                    .header("apikey", SUPABASE_KEY);
+            // Une suppression n'a pas de contenu : le stockage la refuse si on en annonce un
+            if (!"DELETE".equals(original.method())) requestBuilder.header("Content-Type", "application/json");
 
             SessionManager sessionManager = new SessionManager(appContext);
             String token = sessionManager.getJwtToken();

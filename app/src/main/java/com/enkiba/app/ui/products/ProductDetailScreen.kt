@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.enkiba.app.models.Product
 import com.enkiba.app.ui.components.AmountText
@@ -37,6 +39,7 @@ import com.enkiba.app.ui.components.EmptyState
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaIcons
 import com.enkiba.app.ui.components.PrimaryButton
+import com.enkiba.app.ui.components.ProductPhoto
 import com.enkiba.app.ui.components.ProgressRing
 import com.enkiba.app.ui.components.ScreenHeader
 import com.enkiba.app.ui.components.SecondaryButton
@@ -56,6 +59,7 @@ fun ProductDetailScreen(
     onSell: (Product) -> Unit,
     onEdit: (Product) -> Unit,
     onVisibleChange: (Boolean) -> Unit = {},
+    photoActions: PhotoActions = PhotoActions(),
 ) {
     val colors = EnkibaTheme.colors
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
@@ -74,6 +78,16 @@ fun ProductDetailScreen(
                 state.notFound || p == null -> EmptyState("Cet article n'existe plus.", actionLabel = "Retour", onAction = onBack)
                 else -> Column(Modifier.padding(horizontal = Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                     val level = ProductFilters.levelOf(p)
+                    ProductPhoto(
+                        p.image, Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large),
+                        small = false, contentScale = ContentScale.Fit,
+                    ) {}
+                    if (state.isAdmin) {
+                        SecondaryButton(
+                            if (p.image == null) "Ajouter une photo" else "Changer la photo",
+                            onClick = photoActions.onOpen, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     // Stock et prix
                     EnkibaCard(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -155,6 +169,7 @@ fun ProductDetailScreen(
             }
         }
     }
+    if (state.product != null && state.photo != null) PhotoSheet(state.product, state.photo, photoActions)
 }
 
 /** Prix d'achat, marge unitaire et valeur du stock au prix d'achat (admin). */

@@ -54,6 +54,25 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migration14Vers15AjouteLaPhotoSansPerdreLArticle() {
+        helper.createDatabase(DB, 14).use { db ->
+            db.execSQL(
+                "INSERT INTO products (id, shop_id, name, category, quantity, price, description, qr_code, initial_stock, " +
+                    "low_stock_threshold, updated_at, deleted_at, sync_status) " +
+                    "VALUES ('p1', 'shop', 'Câble', 'Câbles', 7, 500, NULL, NULL, 10, 2, NULL, NULL, 'pending')"
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 15, true, AppDatabase.MIGRATION_14_15).use { db ->
+            db.query("SELECT quantity, sync_status, image FROM products").use { c ->
+                c.moveToFirst()
+                assertEquals(7, c.getInt(0))
+                assertEquals("pending", c.getString(1))
+                assertEquals(true, c.isNull(2))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }
