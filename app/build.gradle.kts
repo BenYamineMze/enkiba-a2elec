@@ -44,6 +44,8 @@ android {
         // versionName : doit correspondre au tag de release (vX.Y.Z), vérifié par la CI.
         versionCode = 17
         versionName = "2.5.0"
+        // Site vitrine : https://…/<adresse de la boutique>. Il montre les boutiques de la prod
+        buildConfigField("String", "SITE_URL", "\"https://enkiba.vps125300.serveur-vps.net/\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -86,7 +86,7 @@ public interface SupabaseService {
     @Headers({"Content-Type: application/json", "Prefer: return=representation"})
     @PATCH("rest/v1/shops")
     Call<List<StorefrontRow>> updateStorefront(@Query("id") String idFilter, @Query("select") String select,
-                                               @Body Map<String, Object> fields);
+                                               @Body okhttp3.RequestBody fields);
 
     /** Article affiché ou non sur le site (admin). */
     @GET("rest/v1/products")
