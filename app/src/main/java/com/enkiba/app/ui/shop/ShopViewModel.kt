@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.enkiba.app.data.local.ShopDetails
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.data.repository.SaveShopResult
 import com.enkiba.app.data.repository.ShopRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 
 data class ShopUiState(
     val form: ShopForm = ShopForm(),
+    val trade: Trade = Trade.ELECTRICAL,
     val saving: Boolean = false,
     val error: String? = null,
     val saved: Boolean = false,
@@ -24,13 +26,13 @@ data class ShopUiState(
 class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ShopRepository(application)
-    private val _state = MutableStateFlow(ShopUiState(form = repository.cached().toForm()))
+    private val _state = MutableStateFlow(repository.cached().let { ShopUiState(form = it.toForm(), trade = it.trade) })
     val state: StateFlow<ShopUiState> = _state.asStateFlow()
 
     init {
         // Le cache s'affiche tout de suite ; la version du serveur le remplace si rien n'a été saisi
         viewModelScope.launch {
-            repository.refresh()?.let { fresh -> _state.update { if (it.edited) it else it.copy(form = fresh.toForm()) } }
+            repository.refresh()?.let { fresh -> _state.update { it.copy(form = if (it.edited) it.form else fresh.toForm(), trade = fresh.trade) } }
         }
     }
 

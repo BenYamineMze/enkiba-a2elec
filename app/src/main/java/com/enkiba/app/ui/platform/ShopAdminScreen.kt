@@ -1,5 +1,6 @@
 package com.enkiba.app.ui.platform
 
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.models.ShopMemberOverview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +120,7 @@ fun ShopAdminScreen(
                                 enabled = !state.saving, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next))
                             EnkibaTextField(f.email, { v -> onChange { it.copy(email = v.trim()) } }, "E-mail",
                                 enabled = !state.saving, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done))
+                            TradeField(f.trade ?: Trade.GENERAL, !state.saving) { t -> onChange { it.copy(trade = t) } }
                             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                             PrimaryButton("Enregistrer", onClick = onSave, enabled = state.edited && !state.saving, modifier = Modifier.fillMaxWidth())
                         }

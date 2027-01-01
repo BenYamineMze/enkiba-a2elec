@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.ui.components.EnkibaCard
 import com.enkiba.app.ui.components.EnkibaTextField
 import com.enkiba.app.ui.components.PrimaryButton
@@ -97,7 +98,8 @@ fun ShopScreen(
                     PrimaryButton("Enregistrer", onClick = onSave, modifier = Modifier.fillMaxWidth())
                 }
                 SecondaryButton("Site vitrine", onClick = onStorefront, modifier = Modifier.fillMaxWidth())
-                SecondaryButton("Ma maison", onClick = onHouse, modifier = Modifier.fillMaxWidth())
+                // La maison interactive ne parle que d'électricité
+                if (state.trade == Trade.ELECTRICAL) SecondaryButton("Ma maison", onClick = onHouse, modifier = Modifier.fillMaxWidth())
                 Text(
                     "Une connexion internet est nécessaire pour enregistrer.",
                     style = MaterialTheme.typography.bodySmall,

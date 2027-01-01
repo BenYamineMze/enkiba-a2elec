@@ -117,7 +117,7 @@ private fun Settings(state: StorefrontUiState, actions: StorefrontActions) {
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 )
                 Text(
-                    "Par exemple « Tout pour l'électricité ». Vide : « Bienvenue chez » et le nom de la boutique.",
+                    "Par exemple « ${state.trade.titleExample} ». Vide : « Bienvenue chez » et le nom de la boutique.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -133,7 +133,7 @@ private fun Settings(state: StorefrontUiState, actions: StorefrontActions) {
                 )
             }
         }
-        NewsSection(f.news, enabled) { news -> onChange { it.copy(news = news) } }
+        NewsSection(f.news, state.trade, enabled) { news -> onChange { it.copy(news = news) } }
         SocialsSection(f.socials, enabled) { socials -> onChange { it.copy(socials = socials) } }
         PlaceSection(state, enabled, actions.onPlaceChange, actions.onLocate, actions.onOpenLink)
         val feedback = state.error ?: if (!state.saved) null else if (state.published) "Enregistré : le site est en ligne" else "Enregistré : le site est hors ligne"

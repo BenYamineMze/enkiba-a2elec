@@ -17,6 +17,7 @@ public class ShopOverview {
     @SerializedName("sales_month") private int salesMonth;
     @SerializedName("revenue_month") private double revenueMonth;
     @SerializedName("last_sale_at") private String lastSaleAt;
+    @SerializedName("trade") private String trade;
 
     public String getShopId() { return shopId; }
     public String getName() { return name; }
@@ -32,4 +33,5 @@ public class ShopOverview {
     public int getSalesMonth() { return salesMonth; }
     public double getRevenueMonth() { return revenueMonth; }
     public String getLastSaleAt() { return lastSaleAt; }
+    public String getTrade() { return trade; }
 }

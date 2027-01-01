@@ -4,6 +4,7 @@ import android.content.Context
 import com.enkiba.app.api.RetrofitClient
 import com.enkiba.app.data.local.LocalShopData
 import com.enkiba.app.data.local.ShopStore
+import com.enkiba.app.models.Shop
 import com.enkiba.app.utils.NetworkUtils
 import com.enkiba.app.utils.SessionManager
 import com.enkiba.app.utils.SynchronizationManager
@@ -65,7 +66,7 @@ class ShopSwitchRepository(context: Context) {
         return withContext(Dispatchers.IO) {
             try {
                 // 2. La boutique visée doit être accessible
-                val shop = api.getShop("eq.${target.shopId}", "id,name,address,phone,email,updated_at").awaitResponse().body()?.firstOrNull()
+                val shop = api.getShop("eq.${target.shopId}", Shop.FIELDS).awaitResponse().body()?.firstOrNull()
                     ?: return@withContext SwitchResult.Failure("Cette boutique est suspendue ou indisponible")
                 // 3. Base locale : vidée seulement si tout a été envoyé
                 if (!LocalShopData.switchTo(appContext, target.shopId)) {

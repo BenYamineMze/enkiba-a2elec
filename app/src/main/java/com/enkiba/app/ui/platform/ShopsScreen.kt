@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.enkiba.app.data.local.Trade
 import com.enkiba.app.models.ShopOverview
 import com.enkiba.app.pdf.PdfText
 import com.enkiba.app.ui.components.EmptyState
@@ -110,7 +111,7 @@ private fun ShopRow(s: ShopOverview, onClick: () -> Unit) {
                 if (s.isSuspended) StatusChip("Suspendue", colors.neutral)
             }
             Text(
-                "${s.members} membre${if (s.members > 1) "s" else ""} · ${s.products} article${if (s.products > 1) "s" else ""}",
+                "${Trade.of(s.trade).label} · ${s.members} membre${if (s.members > 1) "s" else ""} · ${s.products} article${if (s.products > 1) "s" else ""}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

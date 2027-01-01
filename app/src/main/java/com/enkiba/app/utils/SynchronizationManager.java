@@ -731,7 +731,7 @@ public class SynchronizationManager {
     /** Nom et coordonnées de la boutique (factures et devis hors ligne). Une seule ligne : pas de curseur. */
     private void pullShopDetails(String shopFilter) {
         try {
-            Response<List<Shop>> res = supabaseService.getShop(shopFilter, "id,name,address,phone,email,updated_at").execute();
+            Response<List<Shop>> res = supabaseService.getShop(shopFilter, Shop.FIELDS).execute();
             if (res.isSuccessful() && res.body() != null && !res.body().isEmpty()) {
                 ShopStore.save(context, res.body().get(0));
                 sessionManager.setShopUnavailable(false);
